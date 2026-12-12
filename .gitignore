@@ -32,8 +32,7 @@ data/*.log
 data/*.tar
 data/*.tar.xz
 
-# 冷记忆库自带的 git：程序运行时第一次写入才建立，不随仓库分发
-cold_repo/.git/
-
-# 指令审计卷宗：由 asm_audit.sh 现场生成
-cold_repo/asm_cases/
+# 冷记忆库：GitHub 不接受嵌套 git 仓库（只记 gitlink，clone 后是空目录），
+# 因此以 cold_repo.tar.xz 作为普通文件随源码分发。
+# 压缩包在首次运行时由 main.c 的门禁就地解压；解压出的目录是运行期数据，不入库。
+cold_repo/

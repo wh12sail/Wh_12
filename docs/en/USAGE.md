@@ -148,7 +148,13 @@ For coverage and the boundaries of missed detections, see [ASM_AUDIT.md](ASM_AUD
 
 ## 5. Managing Cold Memory
 
-`cold_repo/` is an independent git repository, created by the program itself on the first write (the repository is not distributed along with the source's `.git`).
+`cold_repo/` is an independent git repository carrying the rule base and its full commit history. Git does not accept nested repositories (the outer one records only a gitlink, so a clone gets an empty directory), so the whole repository is packaged as `cold_repo.tar.xz` alongside the source. On startup the program follows three gates:
+
+1. `cold_repo/` already exists → mount it as-is, **never overwrite** (even if it is empty or you have modified it)
+2. No directory but `cold_repo.tar.xz` is present → unpack and restore automatically
+3. Neither exists → initialize an empty repository
+
+So the first run after cloning restores the cold repository from `cold_repo.tar.xz`, and the rules and commit history come back together.
 
 ```bash
 git -C cold_repo log --oneline | head    # which laws have been learned, in reverse chronological order
@@ -159,6 +165,8 @@ git -C cold_repo show HEAD~3:rules/X.rule # what a certain rule looked like thre
 Each `.rule` file carries structured fields (`# premise:` / `# conclusion:` / `# vartype:` / `# support:`) readable by both humans and machines, and is loaded back verbatim on restart.
 
 **To start from scratch**: simply delete the files under `cold_repo/rules/` other than the seed files; the seed rules are hardcoded in `engine_load_seed_rules` and cannot be deleted. Before deleting, take a look with `git -C cold_repo log` — do not casually throw away something that took a long time to learn.
+
+**Do not delete the whole `cold_repo/` directory**: on the next start the program will find `cold_repo.tar.xz` and restore the packaged rules and history verbatim, so nothing was really cleared. To reset, empty the rule files inside the directory and keep the directory itself.
 
 ---
 
@@ -196,6 +204,8 @@ rm -rf cold_repo/.git                     # also clear the cold memory version h
 ```
 
 The rules in `cold_repo/rules/` will not be deleted by the commands above — that is its knowledge, and deleting it means having to teach it again.
+
+Deleting the entire `cold_repo/` directory will not really clear it either: the next start detects `cold_repo.tar.xz` and unpacks the rules and history as they were at packaging time. This is a safety net, not a bug — an accidental deletion can be recovered.
 
 ---
 

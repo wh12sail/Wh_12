@@ -86,10 +86,10 @@ static int git_enabled(void)
     return cached;
 }
 
-/* 冷记忆库按需自建。
- * 仓库不随源码分发 cold_repo/.git（那是运行期长出来的东西），
- * 所以新克隆的人第一次写入时它还不存在——不先建好，下面每条
- * git 命令都会静默失败，看起来像"冷记忆坏了"。
+/* 冷记忆库兜底自检。
+ * 正常路径由 main.c 的门禁从 cold_repo.tar.xz 还原整库（含 .git 历史）；
+ * 但源码目录直接跑、或用户手动删过 .git 时，这里再兜一层——不先建好，
+ * 下面每条 git 命令都会静默失败，看起来像"冷记忆坏了"。
  * 顺手补一个仓库局部身份：没配过 git 的人提交会直接失败。 */
 static void git_store_ensure(const char *repo)
 {

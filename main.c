@@ -28,12 +28,54 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 
 static void run_cmd(const char *cmd)
 {
     int rc = system(cmd);
     (void)rc;
+}
+
+/* 冷记忆库就绪门禁。
+ *
+ * 外层 git 不接受嵌套仓库：cold_repo/.git 若直接提交，外层只记一个 gitlink
+ * （160000），别人 clone 下来是空目录，规则和提交历史全丢。所以整库以
+ * cold_repo.tar.xz 作为普通文件随源码分发，首次运行时就地解压。
+ *
+ * 三段顺序刻意如此：目录一旦存在就绝不碰它。那里面是用户跑出来的记忆，
+ * 哪怕看起来空或乱，也不能被覆盖——保护数据优先于"修复"结构。 */
+static void ensure_cold_repo_ready(void)
+{
+    struct stat st;
+
+    /* 1. 本地冷库已在：直接挂载，不解压、不覆盖 */
+    if (stat("cold_repo", &st) == 0 && S_ISDIR(st.st_mode))
+        return;
+
+    /* 2. 没有目录、有压缩包：还原规则与 git 历史 */
+    if (stat("cold_repo.tar.xz", &st) == 0) {
+        printf("[CausalNode] 未找到冷记忆库，从 cold_repo.tar.xz 还原...\n");
+        /* 以落地结果为准，不看 tar 的退出码：某些受限文件系统（沙箱、只读
+         * mtime）里 tar 恢复时间戳会报错，文件其实已经正确解压。规则目录
+         * 在就说明还原成功，不能因为一句 warning 把用户挡在门外。 */
+        system("tar -xJf cold_repo.tar.xz 2>/dev/null");
+        if (stat("cold_repo/rules", &st) == 0 && S_ISDIR(st.st_mode)) {
+            printf("[CausalNode] 冷记忆库已就绪。\n");
+            return;
+        }
+        fprintf(stderr, "[CausalNode] 冷记忆库解压失败：请确认系统装有 tar 与 xz，"
+                        "且 cold_repo.tar.xz 完整。\n");
+        exit(1);
+    }
+
+    /* 3. 两者都没有：新建空库。git 身份由 git_store_ensure() 按需补，
+     *    这里只负责把目录结构立起来，保证后续回载不报错。 */
+    printf("[CausalNode] 未找到冷记忆库与压缩包，初始化空库...\n");
+    if (system("mkdir -p cold_repo/rules") != 0) {
+        fprintf(stderr, "[CausalNode] 无法创建 cold_repo 目录。\n");
+        exit(1);
+    }
 }
 
 static void dump_facts(const Brain *b, const char *title)
@@ -81,10 +123,15 @@ static Brain *seed_init(void)
         return NULL;
     }
     printf("========== 0. 冷记忆与温记忆初始化 ==========\n");
+    ensure_cold_repo_ready();
     run_cmd("mkdir -p cold_repo/rules data");
+    /* 解压出来的冷库已经带着完整 .git 历史，git init 在已有仓库上是幂等的；
+     * 用户手里那个空库则需要这条把它初始化。身份配置同理，不覆盖已有身份。 */
     run_cmd("git -C cold_repo init -q -b main");
-    run_cmd("git -C cold_repo config user.email seed@local");
-    run_cmd("git -C cold_repo config user.name Seed");
+    run_cmd("git -C cold_repo config user.email >/dev/null 2>&1 || "
+            "git -C cold_repo config user.email seed@local");
+    run_cmd("git -C cold_repo config user.name >/dev/null 2>&1 || "
+            "git -C cold_repo config user.name Seed");
     memory_open_logs(b);
     return b;
 }

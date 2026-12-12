@@ -148,7 +148,13 @@ sh asm_audit.sh a.s b.s c.s /tmp/cases
 
 ## 5. 冷记忆怎么管
 
-`cold_repo/` 是个独立的 git 仓库，程序在第一次写入时自建（仓库不随源码分发 `.git`）。
+`cold_repo/` 是个独立的 git 仓库，带着规则库和完整提交历史。git 不接受嵌套仓库（外层只记一个 gitlink，clone 下来是空目录），所以整库打包成 `cold_repo.tar.xz` 随源码分发。程序启动时走三段门禁：
+
+1. `cold_repo/` 已存在 → 直接挂载，**绝不覆盖**（哪怕它是空的，或被你改乱了）
+2. 目录不存在、`cold_repo.tar.xz` 在 → 自动解压还原
+3. 两者都没有 → 初始化一个空库
+
+所以 clone 下来第一次运行会看到 `[CausalNode] 冷记忆库已就绪。`，规则和提交历史一起回来。
 
 ```bash
 git -C cold_repo log --oneline | head    # 学过哪些法则，按时间倒序
@@ -159,6 +165,8 @@ git -C cold_repo show HEAD~3:rules/X.rule # 某条规则三版之前长什么样
 每条 `.rule` 文件带结构化字段（`# premise:` / `# conclusion:` / `# vartype:` / `# support:`），人和机器都能读，重启时原样回载。
 
 **想从零开始**：删掉 `cold_repo/rules/` 下除种子外的文件即可；种子规则硬编码在 `engine_load_seed_rules` 里，删不掉。删之前先 `git -C cold_repo log` 看一眼，学了很久的东西别顺手扔了。
+
+**别把整个 `cold_repo/` 目录删掉**：那样下次启动会从 `cold_repo.tar.xz` 原样还原，等于白删。要清空就清空目录里面的规则文件，保留目录本身。
 
 ---
 
@@ -196,6 +204,8 @@ rm -rf cold_repo/.git                     # 连冷记忆的版本历史一起清
 ```
 
 `cold_repo/rules/` 里的规则不会被上面这些命令删掉——那是它的知识，删了就得重教。
+
+连 `cold_repo/` 整个目录一起删也不会真的清空：下次启动会检测到 `cold_repo.tar.xz`，自动解压还原出打包时的规则和历史。这是保护机制，不是 bug——误删了能救回来。
 
 ---
 

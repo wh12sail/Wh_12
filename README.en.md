@@ -66,7 +66,7 @@ This section matters more than the one above.
 
 **4. Conflict resolution protects meta-rules.** When two rules point to opposite conclusions, it first checks which one is more specific and which one has empirical support; meta-rules (rules that record "how to reason") are protected and may not be overturned by ordinary rules.
 
-**5. Learned rules go into the cold memory repository.** `cold_repo/` is itself a git repository: each major law is committed once, and error corrections get an `error_*` tag. You can look up which rule was learned when, from which case, and by whom it was overturned. Hot memory lives in the process; cold memory lives on disk and is reloaded on restart.
+**5. Learned rules go into the cold memory repository.** `cold_repo/` is itself a git repository: each major law is committed once, and error corrections get an `error_*` tag. You can look up which rule was learned when, from which case, and by whom it was overturned. Git does not accept nested repositories, so the whole repository is packaged as `cold_repo.tar.xz` and shipped with the source; the first run unpacks it automatically. An existing cold repository is never overwritten. Hot memory lives in the process; cold memory lives on disk and is reloaded on restart.
 
 **6. A convergence loop prevents bootstrap bloat.** If a new candidate is **isomorphic** to an existing law, or is **θ-subsumed** by an existing law (there exists a substitution such that all of the former's premises fall within the latter's premises and the conclusions are identical), it is rejected from the repository—deriving it adds no information. The threshold is 100 empirical instances, and environment variables can be used for A/B testing.
 
@@ -78,7 +78,7 @@ sh build.sh          # compile + run the built-in demo
 sh train_all.sh      # 13 regression suites, about a minute or two
 ```
 
-Only `gcc` and POSIX `sh` are needed. `git` is optional—if installed, learned laws have version history; if not, inference still runs, just without versioning.
+You need `gcc`, POSIX `sh`, and `tar` + `xz` (to restore the cold repository from the archive on first run). `git` is optional—if installed, learned laws have version history; if not, inference still runs, just without versioning.
 
 ## Commands
 
@@ -113,7 +113,8 @@ For the case format, see the comments at the top of `train.c` and [docs/en/SPEC.
 ├── arena.c            Object pool
 ├── asm_probe.c        Instruction-level auditing: register bookkeeping, judgment left to the rules
 ├── harvest.c          Harvester: kernel C source, plus C++ source under --cpp (standalone binary)
-├── cold_repo/rules/   Rule base, each with premises/conclusion/source/support, fully traceable
+├── cold_repo.tar.xz   Cold repository archive: rules + full git history, unpacked on first run
+├── cold_repo/rules/   Unpacked rule base (runtime data, not tracked), each with premises/conclusion/source/support
 ├── samples/           Four real assembly samples: one correct, three each with one fatal flaw
 ├── *_training.txt     Training cases: ISA, compilation, assembly, kernel, Firefox C++, multilingual, types, rigor, ABI
 ├── docs/              Specs, kernel harvesting reports, instruction audit volume one, screenshots

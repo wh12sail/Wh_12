@@ -1,0 +1,251 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# 收敛探针（convergence probe）—— 人为复现「自举链反复派生同构候选」的病态
+#
+# 这不是语料，是回归夹具，只在内存里跑（AIC_NO_GIT=1），不写冷记忆。
+# 构造分两段：
+#   1) R_CV_LAW: X|过检|优等 -> X|可|出厂，在 120 个不同厂家上实证 -> support=120 > 阈值 100
+#   2) 两条同源案例最小一般化出一份「具体实例」候选（甲厂|过检|优等 -> 甲厂|可|出厂），
+#      它已被 R_CV_LAW 完全蕴含，期望被收敛条件拦下，且不进入规则库。
+
+# ---------------------------------------------------------------
+# 1. 让法则实证满 120 次（15 例 × 8 个厂家）
+# ---------------------------------------------------------------
+CASE=CV_FILL_01
+TYPE=positive
+FACT=厂1|过检|优等
+FACT=厂2|过检|优等
+FACT=厂3|过检|优等
+FACT=厂4|过检|优等
+FACT=厂5|过检|优等
+FACT=厂6|过检|优等
+FACT=厂7|过检|优等
+FACT=厂8|过检|优等
+EXPECT=厂1|可|出厂
+INFER=1
+RULE_ID=R_CV_LAW
+RULE_PREMISE=X|过检|优等
+RULE_CONCLUSION=X|可|出厂
+RULE_POLARITY=+1
+
+CASE=CV_FILL_02
+TYPE=positive
+FACT=厂9|过检|优等
+FACT=厂10|过检|优等
+FACT=厂11|过检|优等
+FACT=厂12|过检|优等
+FACT=厂13|过检|优等
+FACT=厂14|过检|优等
+FACT=厂15|过检|优等
+FACT=厂16|过检|优等
+EXPECT=厂9|可|出厂
+INFER=1
+
+CASE=CV_FILL_03
+TYPE=positive
+FACT=厂17|过检|优等
+FACT=厂18|过检|优等
+FACT=厂19|过检|优等
+FACT=厂20|过检|优等
+FACT=厂21|过检|优等
+FACT=厂22|过检|优等
+FACT=厂23|过检|优等
+FACT=厂24|过检|优等
+EXPECT=厂17|可|出厂
+INFER=1
+
+CASE=CV_FILL_04
+TYPE=positive
+FACT=厂25|过检|优等
+FACT=厂26|过检|优等
+FACT=厂27|过检|优等
+FACT=厂28|过检|优等
+FACT=厂29|过检|优等
+FACT=厂30|过检|优等
+FACT=厂31|过检|优等
+FACT=厂32|过检|优等
+EXPECT=厂25|可|出厂
+INFER=1
+
+CASE=CV_FILL_05
+TYPE=positive
+FACT=厂33|过检|优等
+FACT=厂34|过检|优等
+FACT=厂35|过检|优等
+FACT=厂36|过检|优等
+FACT=厂37|过检|优等
+FACT=厂38|过检|优等
+FACT=厂39|过检|优等
+FACT=厂40|过检|优等
+EXPECT=厂33|可|出厂
+INFER=1
+
+CASE=CV_FILL_06
+TYPE=positive
+FACT=厂41|过检|优等
+FACT=厂42|过检|优等
+FACT=厂43|过检|优等
+FACT=厂44|过检|优等
+FACT=厂45|过检|优等
+FACT=厂46|过检|优等
+FACT=厂47|过检|优等
+FACT=厂48|过检|优等
+EXPECT=厂41|可|出厂
+INFER=1
+
+CASE=CV_FILL_07
+TYPE=positive
+FACT=厂49|过检|优等
+FACT=厂50|过检|优等
+FACT=厂51|过检|优等
+FACT=厂52|过检|优等
+FACT=厂53|过检|优等
+FACT=厂54|过检|优等
+FACT=厂55|过检|优等
+FACT=厂56|过检|优等
+EXPECT=厂49|可|出厂
+INFER=1
+
+CASE=CV_FILL_08
+TYPE=positive
+FACT=厂57|过检|优等
+FACT=厂58|过检|优等
+FACT=厂59|过检|优等
+FACT=厂60|过检|优等
+FACT=厂61|过检|优等
+FACT=厂62|过检|优等
+FACT=厂63|过检|优等
+FACT=厂64|过检|优等
+EXPECT=厂57|可|出厂
+INFER=1
+
+CASE=CV_FILL_09
+TYPE=positive
+FACT=厂65|过检|优等
+FACT=厂66|过检|优等
+FACT=厂67|过检|优等
+FACT=厂68|过检|优等
+FACT=厂69|过检|优等
+FACT=厂70|过检|优等
+FACT=厂71|过检|优等
+FACT=厂72|过检|优等
+EXPECT=厂65|可|出厂
+INFER=1
+
+CASE=CV_FILL_10
+TYPE=positive
+FACT=厂73|过检|优等
+FACT=厂74|过检|优等
+FACT=厂75|过检|优等
+FACT=厂76|过检|优等
+FACT=厂77|过检|优等
+FACT=厂78|过检|优等
+FACT=厂79|过检|优等
+FACT=厂80|过检|优等
+EXPECT=厂73|可|出厂
+INFER=1
+
+CASE=CV_FILL_11
+TYPE=positive
+FACT=厂81|过检|优等
+FACT=厂82|过检|优等
+FACT=厂83|过检|优等
+FACT=厂84|过检|优等
+FACT=厂85|过检|优等
+FACT=厂86|过检|优等
+FACT=厂87|过检|优等
+FACT=厂88|过检|优等
+EXPECT=厂81|可|出厂
+INFER=1
+
+CASE=CV_FILL_12
+TYPE=positive
+FACT=厂89|过检|优等
+FACT=厂90|过检|优等
+FACT=厂91|过检|优等
+FACT=厂92|过检|优等
+FACT=厂93|过检|优等
+FACT=厂94|过检|优等
+FACT=厂95|过检|优等
+FACT=厂96|过检|优等
+EXPECT=厂89|可|出厂
+INFER=1
+
+CASE=CV_FILL_13
+TYPE=positive
+FACT=厂97|过检|优等
+FACT=厂98|过检|优等
+FACT=厂99|过检|优等
+FACT=厂100|过检|优等
+FACT=厂101|过检|优等
+FACT=厂102|过检|优等
+FACT=厂103|过检|优等
+FACT=厂104|过检|优等
+EXPECT=厂97|可|出厂
+INFER=1
+
+CASE=CV_FILL_14
+TYPE=positive
+FACT=厂105|过检|优等
+FACT=厂106|过检|优等
+FACT=厂107|过检|优等
+FACT=厂108|过检|优等
+FACT=厂109|过检|优等
+FACT=厂110|过检|优等
+FACT=厂111|过检|优等
+FACT=厂112|过检|优等
+EXPECT=厂105|可|出厂
+INFER=1
+
+CASE=CV_FILL_15
+TYPE=positive
+FACT=厂113|过检|优等
+FACT=厂114|过检|优等
+FACT=厂115|过检|优等
+FACT=厂116|过检|优等
+FACT=厂117|过检|优等
+FACT=厂118|过检|优等
+FACT=厂119|过检|优等
+FACT=厂120|过检|优等
+EXPECT=厂113|可|出厂
+INFER=1
+
+# ---------------------------------------------------------------
+# 2. 同一条法则的具体实例再被「发现」一次：无用同构候选
+# ---------------------------------------------------------------
+CASE=CV_DUP_A
+TYPE=positive
+FACT=甲厂|过检|优等
+EXPECT=甲厂|可|出厂
+INFER=1
+GENERALIZE=1
+
+CASE=CV_DUP_B
+TYPE=positive
+FACT=甲厂|过检|优等
+EXPECT=甲厂|可|出厂
+INFER=1
+GENERALIZE=1
+

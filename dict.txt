@@ -1,0 +1,47 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+一叶障目|把单一弱证据当成终判结论
+管中窥豹|在缺少实体核验的情况下强行断定来源一致
+孤证不立|仅凭哈希一致即判定文件同源
+三思而行|必须引入实体内容二次核验后方可终判
+本末倒置|把错误结论当成正确推理的前提
+防微杜渐|在错误规则触发前将其禁用并记录修正方案
+薪火相传|用宿主编译器编译编译器自身源码得到新编译器
+举一反三|根据推理轨迹的前提绑定归纳出通用规则
+千锤百炼|候选规则经第二次独立证据确认后才晋升为正式规则
+言必有据|每条自然语言文本都能追溯到具体的规则或事实
+未雨绸缪|在事实写入前强制校验来源溯源信息
+釜底抽薪|删除已经合并到主分支的废弃分支
+洞若观火|用git diff瞬间看透规则是如何被修正的
+实事求是|简单逻辑直接走符号匹配不查字典不浪费字节
+兼听则明|单一弱证据不可终判须多方核验
+前车可鉴|错误经验必须记录并用于修正
+微言大义|复杂因果链用简短文言压缩
+水到渠成|前向链接推理至不动点自然收敛
+权衡轻重|冲突消解时保护底层元规则
+循名责实|溯源为空则拒绝入库不可凭空断言
+曲突徙薪|在指针被解引用之前先校验其是否为空
+厝火积薪|分配失败后未做处理而直接解引用
+如履薄冰|持锁期间任何返回路径都必须经过解锁点

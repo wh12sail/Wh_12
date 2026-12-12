@@ -1,0 +1,78 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# ============================================================
+# 类型注入探针 —— 证明论元类型签名真的在写入层拦人
+#
+# 这里的事实不是收割出来的，是我故意造错的（所以叫"注入"）。
+# 真实内核代码在这条法则上几乎没有脏数据（43/43 都有校验），
+# 所以只能人工投毒，才测得出检查是否活着。
+#
+# 6 条毒事实全部站错论元位置，必须全部被拒；
+# 第 7 条合法，必须放行并照常推理——否则就只是"一律拒绝"，
+# 那不是类型系统，是断路。
+# ============================================================
+SIG=分配出:操作>指针
+SIG=执行:操作>任意
+SIG=满足:指针>任意
+SIG=加锁于:操作>锁
+
+# 显式声明，避免"未知不设防"把毒事实放进来
+DECL=汤姆:动物
+DECL=裸指针:指针
+DECL=可疑锁:锁
+DECL=合成分配点:操作
+DECL=合法指针:指针
+
+CASE=TY01_inject_dirty
+TYPE=negative
+# ① 动物站在"操作"位上
+FACT=汤姆|分配出|裸指针
+# ② 函数名站在"操作"位上（kmalloc 是函数，kmalloc#N 才是调用点）
+FACT=kmalloc|分配出|裸指针
+# ③ 指针站在"操作"位上
+FACT=裸指针|执行|非空检查
+# ④ 函数名加锁
+FACT=kmalloc|加锁于|可疑锁
+# ⑤ 锁站在"操作"位上
+FACT=可疑锁|加锁于|可疑锁
+# ⑥ 指针站在"操作"位上（加锁）
+FACT=裸指针|加锁于|可疑锁
+EXPECT=裸指针|满足|配对
+INFER=0
+EXPECT_TYPERR=6
+REASON=六条事实的论元位置全错
+FLAW=把动物当操作、把函数名当调用点、把指针当操作、把指针当锁
+FIX=类型签名在写入层直接拒绝，脏事实根本不进事实库
+
+CASE=TY02_legal_passes
+TYPE=positive
+FACT=合成分配点|分配出|合法指针
+FACT=合成分配点|执行|非空检查
+EXPECT=合法指针|满足|非空校验
+INFER=1
+RULE_ID=R_K_ALLOC_CHECK
+RULE_PREMISE=X|分配出|Y
+RULE_PREMISE=X|执行|非空检查
+RULE_CONCLUSION=Y|满足|非空校验

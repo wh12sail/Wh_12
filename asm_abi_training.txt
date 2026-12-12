@@ -1,0 +1,159 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# x86-64 System V ABI 公理 —— 指令级推演的规则来源
+#
+# 这些不是"语料"，是约定（可证伪的硬约束）。每一条都能在 ABI 文档里
+# 找到对应句子，也能被一个真实反例推翻：
+#   · 被调用者保存寄存器（rbx, r12-r15）由被调用函数负责保持原值；
+#   · 函数返回时 rsp 必须回到入口值，否则调用者的栈就错位了；
+#   · call 执行前 rsp 必须 16 字节对齐（SSE 参数与对齐指令依赖这一点）。
+#
+# 事实来源全部是机械记账（asm_probe.c）：覆写/入栈/出栈/栈平衡/栈差/失齐。
+# 本文件只负责把"记账"变成"判决"，中间每一步都可复核。
+#
+# 类型签名：主语一律是"操作"（某个具体函数的指令序列），
+# 宾语里只有寄存器是"寄存器"，其余是概念名词，按未知不设防放行。
+
+SIG=覆写:操作>寄存器
+SIG=入栈:操作>寄存器
+SIG=出栈:操作>寄存器
+SIG=破坏:操作>寄存器
+SIG=栈平衡:操作>*
+SIG=栈差:操作>数值
+SIG=未复:操作>*
+SIG=失齐于:操作>*
+SIG=违反:操作>*
+SIG=存在:操作>*
+
+DECL=rbx:寄存器
+DECL=r12:寄存器
+DECL=r13:寄存器
+DECL=r14:寄存器
+DECL=r15:寄存器
+
+# ---------------------------------------------------------------
+# 公理 1：写了被调用者保存寄存器，却没有在写之前把它压栈
+#   这是最典型的"寄存器未保存就覆盖"，调用者的值被悄悄毁掉。
+# ---------------------------------------------------------------
+CASE=ABI_CS_CLOBBER
+TYPE=positive
+DECL=demo_clobber:操作
+FACT=demo_clobber|覆写|rbx
+FACT=!demo_clobber|入栈|rbx
+EXPECT=demo_clobber|破坏|rbx
+INFER=1
+RULE_ID=R_ABI_CS_CLOBBER
+RULE_PREMISE=X|覆写|Y
+RULE_PREMISE=!X|入栈|Y
+RULE_CONCLUSION=X|破坏|Y
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 公理 2：压了栈却忘了弹回来（保存了却不恢复），同样是破坏现场
+# ---------------------------------------------------------------
+CASE=ABI_CS_NORESTORE
+TYPE=positive
+DECL=demo_lost:操作
+FACT=demo_lost|入栈|r12
+FACT=!demo_lost|出栈|r12
+EXPECT=demo_lost|破坏|r12
+INFER=1
+RULE_ID=R_ABI_CS_NORESTORE
+RULE_PREMISE=X|入栈|Y
+RULE_PREMISE=!X|出栈|Y
+RULE_CONCLUSION=X|破坏|Y
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 公理 3：函数返回时栈没复原（漏 pop / 漏 addq）
+# ---------------------------------------------------------------
+CASE=ABI_STACK_UNBAL
+TYPE=positive
+DECL=demo_unbal:操作
+FACT=!demo_unbal|栈平衡|是
+EXPECT=demo_unbal|未复|栈
+INFER=1
+RULE_ID=R_ABI_STACK_UNBAL
+RULE_PREMISE=!X|栈平衡|是
+RULE_CONCLUSION=X|未复|栈
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 公理 4：栈未复原 -> 违反 System V 约定
+# ---------------------------------------------------------------
+CASE=ABI_STACK_VIOLATE
+TYPE=positive
+DECL=demo_unbal2:操作
+FACT=demo_unbal2|未复|栈
+EXPECT=demo_unbal2|违反|SystemVABI
+INFER=1
+RULE_ID=R_ABI_STACK_V
+RULE_PREMISE=X|未复|栈
+RULE_CONCLUSION=X|违反|SystemVABI
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 公理 5：破坏被调用者保存寄存器 -> 违反 System V 约定
+# ---------------------------------------------------------------
+CASE=ABI_CS_VIOLATE
+TYPE=positive
+DECL=demo_clobber2:操作
+FACT=demo_clobber2|破坏|rbx
+EXPECT=demo_clobber2|违反|SystemVABI
+INFER=1
+RULE_ID=R_ABI_CS_V
+RULE_PREMISE=X|破坏|Y
+RULE_CONCLUSION=X|违反|SystemVABI
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 公理 6：调用点栈未对齐 -> 违反 System V 约定
+# ---------------------------------------------------------------
+CASE=ABI_ALIGN_VIOLATE
+TYPE=positive
+DECL=demo_align:操作
+FACT=demo_align|失齐于|调用点
+EXPECT=demo_align|违反|SystemVABI
+INFER=1
+RULE_ID=R_ABI_ALIGN_V
+RULE_PREMISE=X|失齐于|调用点
+RULE_CONCLUSION=X|违反|SystemVABI
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 公理 7：终判——违反约定即致命缺陷
+#   故意分成"违反"与"致命"两级：违反可能有轻重，致命是终判。
+#   将来要区分"警告级"与"致命级"，只需改这一条，不必动前面任何一条。
+# ---------------------------------------------------------------
+CASE=ABI_VERDICT
+TYPE=positive
+DECL=demo_bad:操作
+FACT=demo_bad|违反|SystemVABI
+EXPECT=demo_bad|存在|致命缺陷
+INFER=1
+RULE_ID=R_ABI_VERDICT
+RULE_PREMISE=X|违反|SystemVABI
+RULE_CONCLUSION=X|存在|致命缺陷
+RULE_POLARITY=+1

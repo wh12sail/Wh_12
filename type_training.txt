@@ -1,0 +1,152 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# ============================================================
+# type_training.txt —— 第三步：论元类型签名（Argument Type Signature）
+#
+# 目的：证明"类型不符 → 合一失败 → 规则不触发"，
+#       且这个结论不是数据巧合——每条用例都配一个只改一个字的对照组。
+#
+# 三层检查，分别可测：
+#   1) 写入层：事实的论元站错位置，连入库资格都没有（T02 / T05 / T07）
+#   2) 合一层：变量带着类型约束去绑定，绑不上就整条规则不触发（T04）
+#   3) 加载层：规则自身签名自相矛盾，静态判定为死规则（T06）
+#
+# 记法：
+#   DECL=名称:类型        声明实体类型；猜不出类型的名字一律放行（开放世界）
+#   SIG=谓词:类型>类型    谓词签名：主语类型 > 宾语类型，* 表示该位置不设限
+#   EXPECT_TYPERR=N       断言本案例产生的类型拒写入次数
+#                         0 = 必须在合一阶段就被挡，不留任何"先写后拒"的痕迹
+# ============================================================
+
+DECL=猫:animal
+DECL=汤姆:animal
+SIG=位于:file>host
+SIG=可访问:file>host
+SIG=产出:source>file
+SIG=同源:file>file
+SIG=挂载于:process>host
+
+# ---------- 组1：写入层的对照实验 ----------
+# 对照：库是文件，"位于"的签名是 文件×主机，事实成立，规则必须触发。
+CASE=T01_FILE_LOCATE
+TYPE=positive
+FACT=库L7|位于|宿主机H
+EXPECT=库L7|可访问|宿主机H
+INFER=1
+EXPECT_TYPERR=0
+RULE_ID=R_LOCATE
+RULE_PREMISE=X|位于|Y
+RULE_CONCLUSION=X|可访问|Y
+
+# 实验：同一个谓词、同一个宾格（宿主机H），只把主语从"库"换成"猫"。
+# 猫是动物，不是文件——这条事实连命题都算不上，不入库，规则自然不触发。
+CASE=T02_CAT_LOCATE
+TYPE=negative
+FACT=猫|位于|宿主机H
+EXPECT=猫|可访问|宿主机H
+INFER=0
+EXPECT_TYPERR=1
+REASON=把猫当成文件塞进"位于"的主语位置
+FLAW=谓词签名是 文件×主机，动物无法占据主语位；这是类型错误，不是证据不足
+FIX=论元类型不符的事实不得入库；不成立的命题没有资格参与推理
+
+# ---------- 组2：合一层的对照实验 ----------
+# 对照：源码走完"编译->链接"，产出可执行文件。X 由结论位继承"源码"约束。
+CASE=T03_SOURCE_BUILD
+TYPE=positive
+FACT=源文件S|编译为|可执行E8
+FACT=可执行E8|链接成|可执行Q2
+EXPECT=源文件S|产出|可执行Q2
+INFER=1
+EXPECT_TYPERR=0
+RULE_ID=R_BUILD
+RULE_PREMISE=X|编译为|Y
+RULE_PREMISE=Y|链接成|Z
+RULE_CONCLUSION=X|产出|Z
+
+# 实验：把主语换成猫。"编译为"的主语位不设限，所以这条事实本身合法，
+# 会被正常写入；但 X 在结论位"产出"上被要求是源码，猫绑上去时合一失败。
+# 关键在 EXPECT_TYPERR=0：没有任何事实被拒写入，证明拦截发生在合一阶段，
+# 而不是"先推出结论、再被写入层打回"。
+CASE=T04_CAT_AS_SOURCE
+TYPE=negative
+FACT=猫|编译为|可执行E9
+FACT=可执行E9|链接成|可执行Q3
+EXPECT=猫|产出|可执行Q3
+INFER=0
+EXPECT_TYPERR=0
+REASON=把猫当作源码参与编译链
+FLAW=X 的约束来自结论位（产出要求源码），绑定时猫是动物，合一直接失败
+FIX=合一阶段做类型检查：绑定失败即整条规则不触发，绝不"先绑上再说"
+
+# ---------- 组3：猫与文件（同一个谓词，只换主语） ----------
+# "同源"的签名是 文件×文件。猫与文件谈不上同源——不是没证据，是类型不对。
+CASE=T05_CAT_VS_FILE
+TYPE=negative
+FACT=猫|同源|文件B
+EXPECT=猫|同源|文件B
+INFER=0
+EXPECT_TYPERR=1
+REASON=断言猫与文件同源
+FLAW=动物不能占据"同源"的主语位，命题在类型上就不成立
+FIX=类型不符即拒写入；这与"证据不足"是两回事
+
+# 对照：宾格不动，主语换成同为文件的 文件A2，立刻成立。
+CASE=T05B_FILE_VS_FILE
+TYPE=positive
+FACT=文件A2|同源|文件B
+EXPECT=文件A2|同源|文件B
+INFER=1
+EXPECT_TYPERR=0
+
+# ---------- 组4：加载层的静态死规则 ----------
+# 变量 X 在前提"位于"处被要求是文件，在结论"挂载于"处被要求是进程。
+# 没有任何实体能同时是文件又是进程——这条规则永远不可能触发，加载时即可判定。
+CASE=T06_STATIC_DEAD
+TYPE=negative
+FACT=库L8|位于|宿主机J
+EXPECT=库L8|挂载于|宿主机J
+INFER=0
+EXPECT_TYPERR=0
+RULE_ID=R_MOUNT
+RULE_PREMISE=X|位于|Y
+RULE_CONCLUSION=X|挂载于|Y
+REASON=写了一条变量类型自相矛盾的规则
+FLAW=同一变量被要求既是文件又是进程，签名交集为空
+FIX=静态推导在加载时就判死，不必等推理跑空才怀疑写错了
+
+# ---------- 组5：声明是设防的前提 ----------
+# 汤姆不在词法词典里，靠 DECL 才被钉成动物。
+# 把上面那行 DECL=汤姆:animal 删掉，本案例会立刻变成"判定不符"：
+# 类型未知 → 一律放行 → 事实入库 → 规则触发。这就是"未知不设防"的直接后果。
+CASE=T07_DECL_REQUIRED
+TYPE=negative
+FACT=汤姆|位于|宿主机K
+EXPECT=汤姆|可访问|宿主机K
+INFER=0
+EXPECT_TYPERR=1
+REASON=让一个类型未明的名字占据文件的位置
+FLAW=类型系统只对已知类型设防；不声明就等于不设防
+FIX=用 DECL= 把关键名词的类型钉死，检查才有依据

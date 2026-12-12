@@ -1,0 +1,214 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# ============================================================
+# rigor_training.txt —— 严格性训练集
+#
+# 目的：不是再喂一遍"世界知识"，而是专门攻击种子自身的推理纪律。
+# 每一组案例对应引擎的一个薄弱环节，必须靠机制（而不是靠数据巧合）通过：
+#
+#   C01/C02  三跳四变量：必须有回溯才能解的绑定组合
+#   C03/C04  否定前提（除非…）：区分"已知不成立"与"不知道"
+#   C05/C06  矛盾检测：内部推理不得推翻外部观察
+#   C07-C10  反例证伪：证据计数只增不减是错的，削到零必须停用
+#   G01-G04  跨案例最小一般化：从两个特例抽出通则，再让第三条预测来检验
+#
+# 记法：X/Y/Z/W 为变量；! 前缀 = 该事实/前提被明确判假。
+# ============================================================
+
+# ---------- 组1：单一证据不终判（基线，保持不放水） ----------
+CASE=C00_SINGLE_EVIDENCE
+TYPE=negative
+FACT=证据文件A|哈希一致|证据文件B
+EXPECT=证据文件A|同源|证据文件B
+INFER=0
+REASON=把单一弱证据当成终判结论
+FLAW=仅凭哈希一致即判定文件同源
+FIX=必须引入实体内容二次核验后方可终判
+CHAIN=哈希一致 -> 需二次核验 -> 实体一致 -> 同源
+
+# ---------- 组2：三跳传递，且必须回溯（4变量/3前提） ----------
+# 二进制B 有两条"依赖"，第一条 L1 没有"位于"事实，
+# 只有放弃第一候选、回退到 L2，才能把链走通。
+CASE=C01_TRANSITIVE
+TYPE=positive
+FACT=程序P|链接为|二进制B
+FACT=二进制B|依赖|库L1
+FACT=二进制B|依赖|库L2
+FACT=库L2|位于|宿主机H
+EXPECT=程序P|最终落在|宿主机H
+INFER=1
+RULE_ID=R_LINK_HOME
+RULE_PREMISE=X|链接为|Y
+RULE_PREMISE=Y|依赖|Z
+RULE_PREMISE=Z|位于|W
+RULE_CONCLUSION=X|最终落在|W
+
+# 编译->链接->装载 三段式，同样埋了"先命中死路"的干扰项 E0。
+CASE=C02_THREE_STAGE
+TYPE=positive
+FACT=源文件S|编译为|目标文件O1
+FACT=目标文件O1|链接成|可执行E0
+FACT=目标文件O1|链接成|可执行E1
+FACT=可执行E1|装载进|内核域D1
+EXPECT=源文件S|驻留|内核域D1
+INFER=1
+RULE_ID=R_RESIDE
+RULE_PREMISE=X|编译为|Y
+RULE_PREMISE=Y|链接成|Z
+RULE_PREMISE=Z|装载进|W
+RULE_CONCLUSION=X|驻留|W
+
+# ---------- 组3：否定前提"除非" ----------
+# 依赖了组件，且该组件并未对该服务做 SSO 认证（显式判假）-> 必须人工审批。
+CASE=C03_UNLESS
+TYPE=positive
+FACT=服务S|依赖|组件K
+FACT=!组件K|按SSO认证|服务S
+EXPECT=服务S|需人工审批|组件K
+INFER=1
+RULE_ID=R_GATE_APPROVAL
+RULE_PREMISE=X|依赖|Y
+RULE_PREMISE=!Y|按SSO认证|X
+RULE_CONCLUSION=X|需人工审批|Y
+
+# 同样的依赖关系，但认证事实是"真"的：否定前提不该成立，也不该审批。
+CASE=C04_UNLESS_BLOCKED
+TYPE=negative
+FACT=服务T|依赖|组件K2
+FACT=组件K2|按SSO认证|服务T
+EXPECT=服务T|需人工审批|组件K2
+INFER=0
+REASON=把"没有记录"当成"已知不成立"
+FLAW=否定前提必须以显式判假的事实为据，不能以沉默为据
+FIX=只有存在明确的"未认证"记录，才允许走人工审批分支
+
+# ---------- 组4：矛盾检测（外部观察 > 内部推理） ----------
+CASE=C05_AUDIT_INFER
+TYPE=positive
+FACT=模块M|通过审计|模块N
+EXPECT=模块M|安全|模块N
+INFER=1
+RULE_ID=R_AUDIT_PASS
+RULE_PREMISE=X|通过审计|Y
+RULE_CONCLUSION=X|安全|Y
+
+# 外部随后观察到"不安全"。正反并存即真冲突：推理结论必须让位，
+# 且规则重新推出它时必须被打回，不能覆盖观察。
+CASE=C06_OBSERVE_OVERRIDE
+TYPE=negative
+FACT=!模块M|安全|模块N
+EXPECT=模块M|安全|模块N
+INFER=0
+REASON=把上一轮推理结论当成不可撤销的既成事实
+FLAW=推理产物与新的外部观察冲突时，仍试图保留推理性结论
+FIX=冲突以外部观察为准，推理结论须被撤销且不可重塑
+
+# ---------- 组5：证伪闭环 ----------
+# 一条"图省事"的规则：只要存在依赖就直接判定可达，忽略库最终落在哪里。
+# 它在 C07 这种有利例子上恰好成立——这正是过度概括最难被发现的地方。
+CASE=C07_SHORTCUT_OK
+TYPE=positive
+FACT=程序P|链接为|二进制B
+FACT=二进制B|依赖|库L2
+EXPECT=程序P|可达|库L2
+INFER=1
+RULE_ID=R_SHORTCUT
+RULE_PREMISE=X|链接为|Y
+RULE_PREMISE=Y|依赖|Z
+RULE_CONCLUSION=X|可达|Z
+
+# 反例一：同一个"依赖"事实，但库没有落点，可达就不成立。
+# 先把错误预测记下来（它确实会发生），再削这条规则的证据。
+CASE=C08_REFUTE_ONE
+TYPE=negative
+FACT=程序Q|链接为|二进制R
+FACT=二进制R|依赖|库L9
+EXPECT=程序Q|可达|库L9
+INFER=1
+REASON=把"依赖"当成"可达"，忽略落点缺失
+FLAW=两跳规则丢掉了第三段前提，属于过度概括
+FIX=该预测被判定为反例，规则应削证
+REFUTE=R_SHORTCUT
+
+# 反例二：同一缺陷在不同实体上复现，不是偶发。证据再削一次，削到零即停用。
+CASE=C09_REFUTE_TWO
+TYPE=negative
+FACT=程序U|链接为|二进制V2
+FACT=二进制V2|依赖|库L9
+EXPECT=程序U|可达|库L9
+INFER=1
+REASON=同一缺陷复现，说明不是个别噪声
+FLAW=规则成立条件被系统性高估
+FIX=两次独立反例足以停用
+REFUTE=R_SHORTCUT
+
+# 决定性检验：三段前提这次全齐了，若规则还活着就会照样给出"可达"。
+# 它已被停用，所以必须推不出来——证伪真的改变了行为，而不只是记账。
+CASE=C10_AFTER_REFUTE
+TYPE=negative
+FACT=程序V|链接为|二进制W
+FACT=二进制W|依赖|库L9
+FACT=库L9|位于|宿主机Z
+EXPECT=程序V|可达|库L9
+INFER=0
+REASON=被证伪的规则不应继续产出预测
+FLAW=若不检查 active 状态，停用只是记账而没有行为后果
+FIX=推理只使用 active 规则
+
+# ---------- 组6：跨案例最小一般化 ----------
+# 两条全常量特例，结构同构：接在 PCIe 上的盘共享该插槽带宽。
+CASE=G01_SPEC_A
+TYPE=positive
+FACT=NVMe盘A|接在|PCIe插槽1
+EXPECT=NVMe盘A|共享带宽|PCIe插槽1
+INFER=1
+GENERALIZE=1
+RULE_ID=R_G01_SPEC
+RULE_PREMISE=NVMe盘A|接在|PCIe插槽1
+RULE_CONCLUSION=NVMe盘A|共享带宽|PCIe插槽1
+
+CASE=G02_SPEC_B
+TYPE=positive
+FACT=NVMe盘B|接在|PCIe插槽2
+EXPECT=NVMe盘B|共享带宽|PCIe插槽2
+INFER=1
+GENERALIZE=1
+RULE_ID=R_G02_SPEC
+RULE_PREMISE=NVMe盘B|接在|PCIe插槽2
+RULE_CONCLUSION=NVMe盘B|共享带宽|PCIe插槽2
+
+# 第三个实例不提供任何规则，只提供事实与预期。
+# 若一般化候选真的存在，它会作为"假设"去预测，并被这条独立证据确认。
+CASE=G03_CONFIRM_A
+TYPE=positive
+FACT=NVMe盘C|接在|PCIe插槽3
+EXPECT=NVMe盘C|共享带宽|PCIe插槽3
+INFER=1
+
+CASE=G04_CONFIRM_B
+TYPE=positive
+FACT=NVMe盘D|接在|PCIe插槽4
+EXPECT=NVMe盘D|共享带宽|PCIe插槽4
+INFER=1

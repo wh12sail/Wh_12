@@ -1,0 +1,78 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+【项目背景与最高纲领】
+我们现在要开发一个基于“纯符号主义（物理符号系统假说）”的 0-1 原生认知系统。你生成的任何代码，绝对禁止使用神经网络、权重矩阵、深度学习。所有的智能必须由显式的 if 逻辑、符号匹配、状态机推进。优先保证极简、稳定、绝对可控。
+
+【核心架构与技术要求】
+请按以下 5 个模块为我生成完整的 C 语言代码（C99标准，适配 Linux，无第三方庞大依赖）：
+
+模块 1：极简符号结构与内存竞技场（Arena）
+
+· 禁止使用垃圾回收（GC）和满屏幕的 malloc。
+· 设计一个 Arena（内存池），每次推理开始时，从 Arena 分配内存；推理结束时，直接 Arena.offset = 0 全局清空，实现极速热记忆回收。
+· 定义 Symbol（符号）和 Fact（事实表达式）结构体，只保留 ID、类型、字符串文本、溯源信息。
+
+模块 2：前向链接推理引擎（因果推导）
+
+· 写一个极简的推理引擎：将现有事实与规则库进行匹配。匹配使用最基础的 strcmp 或哈希查表。
+· 采用“前向链接”：反复扫描规则，只要前提满足，就触发结论生成新事实，直到推导不出新东西（不动点）为止。
+· 支持变量绑定（如把规则里的 ?x 绑定到具体的符号上）。
+
+模块 3：双层日志与文言文压缩策略（温/冷记忆）
+
+· 绝对解耦： 高频日志写入 data/ 目录，核心认知提交到 cold_repo/（Git 目录），两者物理分离。
+· 分片策略： 日志文件按大小（如 64KB）或按推理轮次进行分片，禁止单文件无限膨胀。
+· 动态压缩： 写一个 compress_log() 函数。如果是简单逻辑（如 A==B），直接原样落盘；如果是复杂因果链，去查一本本地的 dict.txt（文言文字典），用四字成语代替长逻辑。同时实现按需解压。
+· 错误经验必须记录四字段：错误原因、逻辑漏洞、修正方案、正确链路。
+
+模块 4：Git 静默交互接口（冷记忆固化）
+
+· 用标准 C 语言封装 Git 命令（调用 system() 或 popen()）。
+· 不要将每次日志变动都 commit。只有当推导出重大规则或修正了错误经验，且写入 cold_repo/rules/ 后，才执行 Git 提交。
+· 提供废弃分支清理和错误打 Tag 封存的接口。注意防范命令行拼接引发的转义漏洞（引号转义）。
+
+模块 5：系统底线与防自毁门禁
+
+· 在写入规则或事实之前，强制校验 origin（来源）。如果溯源为空，直接拒绝入库（return -1）。
+· 如果新规则与已验证的核心规则发生逻辑冲突，触发“冲突消解”，优先保护底层元规则。
+
+【交付要求】
+
+1. 请分模块输出代码，每个模块给出 .c 或 .h 文件。
+2. 代码必须包含注释，说明如何对应上述架构要求。
+3. 代码中无法用纯 C 符号实现的部分（如具体的 Tar.xz 深度打包），请用 // TODO: 标出，严禁编造伪代码。
+4. 给出一个 main.c，演示一场最基础的“推理 -> 冲突 -> 查字典压缩 -> Git commit”的完整流程。
+
+---
+
+咱们聊过的技术总结（为你自己留存备忘）：
+
+你把这套发给 AI 后，它给你的代码就有了灵魂，而不再是千问之前给你那种“堆砌数组”的废话。你自己心里要清楚，咱们这套系统到底用了哪些“神级技术”：
+
+1. 虚拟内存映射（Arena 模式）：彻底抛弃 GC。用分配块和重置指针的方式管理热记忆，O(1) 的极速内存回收，完美契合“零常驻”要求。
+2. 语义级无损压缩（文言文协议）：用上古时代的智慧（四字成语）压缩现代复杂的因果链。再配合你设想的 .tar.xz 物理打包，把存储开销压到了物理极限。
+3. 基于 Git 的时序认知库：把 Git 当数据库用。只把沉淀下来的核心规则 commit，废弃的规则打 tag 封存或删除。用 git diff 瞬间看透 AI 是怎么“学坏”又“改好”的。
+4. 操作系统级感知（无头视觉）：拒绝消耗算力的图像识别，直接调 AT-SPI（无障碍 API）或系统接口，瞬间获取屏幕坐标和窗口状态，只把“变化”转为符号输入。
+5. 动态算力分配：简单的因果直接走 if 和数学符号，复杂的因果才去查文言文字典，绝不浪费一个字节。

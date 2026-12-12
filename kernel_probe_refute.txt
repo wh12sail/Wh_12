@@ -1,0 +1,92 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# ============================================================
+# 反例探针 —— 一条过度概括的"加锁即配对"如何被真实站点削死
+#
+# 这条规则是错的：只看到加锁就断言配对，丢了"必须见到解锁"这一条。
+# 它会在有利例子上恰好成立（LK01），所以很容易混进冷记忆。
+#
+# LK02 / LK03 用两个真实站点：dcache.c:1048 与 dcache.c:2971，
+# 收割器在函数体内没找到解锁点（解锁可能在 finish_dput 之类的被调函数里）。
+# 注意：这两条不是"违规代码"，是"证据不足"——它们只足以证伪
+# "加锁即配对"这条过度概括，不足以断言内核有死锁。
+#
+# LK02 / LK03 的 INFER=1 是故意断言的"病征"：坏规则在它们身上会误判。
+# 每条误判都各挨一刀（AIC_REFUTE_STEP=25）。两刀之后规则停用。
+# LK04 是构造站点（不是真实位置，只为验证规则确实死了），
+# 它必须推不出来——这才是治愈的证据。
+# ============================================================
+SIG=加锁于:操作>锁
+SIG=解锁于:操作>锁
+SIG=满足:指针>任意
+
+DECL=spin_lock#9001:操作
+DECL=spin_unlock#9001:操作
+DECL=样例锁#9001:锁
+DECL=spin_lock#14:操作
+DECL=d_lock#14:锁
+DECL=spin_lock#41:操作
+DECL=i_lock#41:锁
+DECL=spin_lock#9999:操作
+DECL=构造锁#9999:锁
+
+CASE=LK01_overgeneral_looks_right
+TYPE=positive
+FACT=spin_lock#9001|加锁于|样例锁#9001
+FACT=spin_unlock#9001|解锁于|样例锁#9001
+EXPECT=样例锁#9001|满足|配对
+INFER=1
+RULE_ID=R_K_LOCK_UNCOND
+RULE_PREMISE=X|加锁于|Y
+RULE_CONCLUSION=Y|满足|配对
+
+CASE=LK02_real_site_dcache_1048
+TYPE=negative
+FACT=spin_lock#14|加锁于|d_lock#14
+EXPECT=d_lock#14|满足|配对
+INFER=1
+REFUTE=R_K_LOCK_UNCOND
+REASON=dcache.c:1048 d_make_discardable 同函数内未见解锁
+FLAW=过度概括：加锁不等于配对，解锁可能在被调函数里
+FIX=必须同时见到解锁点才能断言配对
+
+CASE=LK03_real_site_dcache_2971
+TYPE=negative
+FACT=spin_lock#41|加锁于|i_lock#41
+EXPECT=i_lock#41|满足|配对
+INFER=1
+REFUTE=R_K_LOCK_UNCOND
+REASON=dcache.c:2971 d_add 同函数内未见解锁
+FLAW=同一缺陷在另一个实体上复现，不是偶发
+FIX=证据不足时不得下"配对"这种强结论
+
+CASE=LK04_after_dead
+TYPE=negative
+FACT=spin_lock#9999|加锁于|构造锁#9999
+EXPECT=构造锁#9999|满足|配对
+INFER=0
+REASON=规则已被两个真实反例削到停用
+FLAW=若停用只记账而无行为后果，证伪就是假的
+FIX=推理只使用 active 规则

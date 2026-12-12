@@ -1,0 +1,111 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# Intel / AMD 芯片指令集架构 —— 种子训练数据
+#
+# 数据来源（官方）：
+#   - Intel: 指令集扩展查询说明、至强6处理器产品简介（intel.com）
+#   - AMD: "Zen" 核心架构页、锐龙 7 9850X3D / AI Max+ PRO 495 产品规格页（amd.com）
+#
+# 教学设计：核心是种子元规则「单一证据不终判」。
+#   厂商名（intel/amd）是单一弱证据，不能终判指令集；
+#   必须核验具体微架构代际（Zen4 及以上、Xeon 6 P 核等）才能终判 AVX-512。
+
+# ---------------------------------------------------------------
+# 正向 1：Zen 5 微架构 -> 支持 AVX-512
+# 依据：AMD 锐龙 9000 系列（Zen 5，4nm）扩展指令集含 AVX512
+# ---------------------------------------------------------------
+CASE=ISA_AMD_ZEN5_AVX512
+TYPE=positive
+FACT=锐龙9000|基于微架构|Zen5
+EXPECT=锐龙9000|支持|AVX512
+INFER=1
+RULE_ID=R_ZEN5_AVX512
+RULE_PREMISE=X|基于微架构|Zen5
+RULE_CONCLUSION=X|支持|AVX512
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 正向 2：Zen 4 微架构 -> 支持 AVX-512
+# 依据：AMD EPYC 9004 / 锐龙 7000（Zen 4，5nm）支持 AVX512
+# ---------------------------------------------------------------
+CASE=ISA_AMD_ZEN4_AVX512
+TYPE=positive
+FACT=霄龙9004|基于微架构|Zen4
+EXPECT=霄龙9004|支持|AVX512
+INFER=1
+RULE_ID=R_ZEN4_AVX512
+RULE_PREMISE=X|基于微架构|Zen4
+RULE_CONCLUSION=X|支持|AVX512
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 正向 3：Intel 至强6 P 核 -> 支持 AVX-512
+# 依据：Intel 至强6 性能核开箱即用支持 AVX-512（每核两个 512 位 FMA）
+# ---------------------------------------------------------------
+CASE=ISA_INTEL_XEON6P_AVX512
+TYPE=positive
+FACT=至强6性能核|属于核心类型|P核
+EXPECT=至强6性能核|支持|AVX512
+INFER=1
+RULE_ID=R_XEON6P_AVX512
+RULE_PREMISE=X|属于核心类型|P核
+RULE_CONCLUSION=X|支持|AVX512
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 反向 1：仅凭厂商 AMD 就终判支持 AVX-512 —— 错误
+# 依据：Zen/Zen2/Zen3 同为 AMD 但不支持 AVX512，须核验微架构代际
+# ---------------------------------------------------------------
+CASE=ISA_AMD_VENDOR_ONLY
+TYPE=negative
+FACT=锐龙5000|厂商|AMD
+EXPECT=锐龙5000|支持|AVX512
+INFER=0
+REASON=仅凭厂商是AMD就判定支持AVX-512
+FLAW=厂商标签是单一弱证据；Zen1至Zen3同属AMD但不支持AVX512，忽略微架构代际即本末倒置
+FIX=禁止未核验微架构代际直接终判指令集；必须确认Zen4及以上方可判定支持AVX512
+CHAIN=厂商AMD -> 需二次核验微架构 -> Zen4及以上 -> 支持AVX512
+FIX_RULE=R_VENDOR_AMD_NEEDS_CHECK
+RULE_PREMISE=X|厂商|AMD
+RULE_CONCLUSION=X|需二次核验|AVX512
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 反向 2：仅凭厂商 Intel 就终判支持 AVX-512 —— 错误
+# 依据：至强6 能效核仅支持 AVX2+VNNI，并非所有 Intel 核都支持 AVX512
+# ---------------------------------------------------------------
+CASE=ISA_INTEL_VENDOR_ONLY
+TYPE=negative
+FACT=至强6能效核|厂商|Intel
+EXPECT=至强6能效核|支持|AVX512
+INFER=0
+REASON=仅凭厂商是Intel就判定支持AVX-512
+FLAW=同为Intel，至强6能效核仅支持AVX2+VNNI；以厂商替代核心类型终判属于以偏概全
+FIX=禁止未核验核心类型直接终判；必须确认P核或至强可扩展系列方可判定支持AVX512
+CHAIN=厂商Intel -> 需二次核验核心类型 -> P核 -> 支持AVX512
+FIX_RULE=R_VENDOR_INTEL_NEEDS_CHECK
+RULE_PREMISE=X|厂商|Intel
+RULE_CONCLUSION=X|需二次核验|AVX512
+RULE_POLARITY=+1

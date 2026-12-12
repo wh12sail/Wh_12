@@ -1,0 +1,180 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# 编译链公理训练数据 —— 用编程中最确定的知识训练种子自举
+#
+# 数据来源（真实编译产物，保存在 evidence/）：
+#   gcc 16.2.0 (Debian), x86_64, `gcc -S -O0 min.c -o min.s`
+#   真实生成的指令：movl(6) addl(1) pushq(2) popq(2) movq(2) call(1) ret(2)
+#
+# 公理体系（无争议、非语料）：
+#   1. C 源码 --gcc -S--> 汇编(.s) --as--> 目标文件(.o) --ld--> 可执行文件
+#   2. 自举公理：用"已存在的、可运行的编译器"去编译"编译器自身的 C 源码"，
+#      得到新编译器 —— 这就绕开了"先有编译器还是先有 C 编译器"的鸡生蛋问题。
+#      不需要凭空造出第一个编译器，gcc 把 C 编译成 .s 即可。
+#   3. movl/addl 是 x86 GAS 特有助记符；而 "mov" 泛得多（ARM/RISC-V 都有），
+#      单一证据不能终判架构 —— 与种子元规则「单一证据不终判」一致。
+#
+# 训练设计：
+#   案例1-3 只给两条基础规则，让种子用"链合成"自己长出编译链规则；
+#   案例4-7 提供独立证据让候选晋升（验证晋升 + 候选先假设后固化）；
+#   案例8   自举公理（两前提规则）；
+#   案例9-10 反向案例：单一证据不终判、源码不等于可执行。
+
+# ---------------------------------------------------------------
+# 基础规则1：C 源码经 gcc -S 产出汇编
+# ---------------------------------------------------------------
+CASE=CMP_C_ASM
+TYPE=positive
+FACT=min.c|经编译|-S
+EXPECT=min.c|产出|汇编
+INFER=1
+RULE_ID=R_C_ASM
+RULE_PREMISE=X|经编译|-S
+RULE_CONCLUSION=X|产出|汇编
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 基础规则2：汇编经 as 成为目标文件
+# 此处种子会从轨迹中链合成出 "经编译 -S => 成为目标文件"
+# ---------------------------------------------------------------
+CASE=CMP_ASM_OBJ
+TYPE=positive
+FACT=min.c|产出|汇编
+EXPECT=min.c|成为|目标文件
+INFER=1
+RULE_ID=R_ASM_OBJ
+RULE_PREMISE=X|产出|汇编
+RULE_CONCLUSION=X|成为|目标文件
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 基础规则3：目标文件经 ld 链接为可执行
+# 链合成出 "产出汇编 => 链接为可执行"
+# ---------------------------------------------------------------
+CASE=CMP_OBJ_EXE
+TYPE=positive
+FACT=min.c|成为|目标文件
+EXPECT=min.c|链接为|可执行
+INFER=1
+RULE_ID=R_OBJ_EXE
+RULE_PREMISE=X|成为|目标文件
+RULE_CONCLUSION=X|链接为|可执行
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 独立证据 A：确认候选1（1/2）
+# ---------------------------------------------------------------
+CASE=CMP_CONFIRM_A
+TYPE=positive
+FACT=other.c|经编译|-S
+EXPECT=other.c|成为|目标文件
+INFER=1
+
+# ---------------------------------------------------------------
+# 独立证据 B：确认候选1（2/2）-> 晋升为正式规则并固化
+# ---------------------------------------------------------------
+CASE=CMP_CONFIRM_B
+TYPE=positive
+FACT=third.c|经编译|-S
+EXPECT=third.c|成为|目标文件
+INFER=1
+
+# ---------------------------------------------------------------
+# 独立证据 C/D：确认候选2（1/2、2/2）-> 晋升
+# ---------------------------------------------------------------
+CASE=CMP_CONFIRM_C
+TYPE=positive
+FACT=four.c|产出|汇编
+EXPECT=four.c|链接为|可执行
+INFER=1
+
+CASE=CMP_CONFIRM_D
+TYPE=positive
+FACT=five.c|产出|汇编
+EXPECT=five.c|链接为|可执行
+INFER=1
+
+# ---------------------------------------------------------------
+# 真实汇编指令公理：movl 是 x86 GAS 特有助记符（来自 evidence/min.s）
+# ---------------------------------------------------------------
+CASE=X86_MOVL_REAL
+TYPE=positive
+FACT=min.s|含指令|movl
+EXPECT=min.s|属于|x86汇编
+INFER=1
+RULE_ID=R_MOVL_X86
+RULE_PREMISE=X|含指令|movl
+RULE_CONCLUSION=X|属于|x86汇编
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 自举公理：已有编译器 + 编译器源码(C) => 编译出新编译器
+# 两前提规则，正好对应 gcc 把 C 编成 .s 绕过鸡生蛋
+# ---------------------------------------------------------------
+CASE=BOOTSTRAP_GCC
+TYPE=positive
+FACT=宿主gcc|能编译|C程序
+FACT=编译器源码|是|C程序
+EXPECT=宿主gcc|可编译出|编译器源码
+INFER=1
+RULE_ID=R_BOOTSTRAP
+RULE_PREMISE=X|能编译|C程序
+RULE_PREMISE=Y|是|C程序
+RULE_CONCLUSION=X|可编译出|Y
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 反向：mov 太泛（ARM/RISC-V 都有），单一证据不终判架构
+# ---------------------------------------------------------------
+CASE=X86_MOV_AMBIGUOUS
+TYPE=negative
+FACT=prog.s|含指令|mov
+EXPECT=prog.s|属于|x86汇编
+INFER=0
+REASON=仅凭mov指令终判x86架构
+FLAW=mov在ARM与RISC-V中同样存在，属单一弱证据
+FIX=须核验架构特有指令(movl/addl)或架构标记后方可终判
+CHAIN=mov -> 需二次核验架构 -> movl或addl -> x86汇编
+FIX_RULE=FIX_MOV_AMBIG
+RULE_PREMISE=X|含指令|mov
+RULE_CONCLUSION=X|需二次核验|架构
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 反向：源码不等于可执行，中间必须经过编译链接
+# ---------------------------------------------------------------
+CASE=SOURCE_NOT_EXEC
+TYPE=negative
+FACT=hello.c|是|C程序
+EXPECT=hello.c|可直接运行|是
+INFER=0
+REASON=把C源码直接当成可执行文件
+FLAW=忽略编译与链接环节，AOT语言源码不可直接运行
+FIX=须经gcc -S生成汇编、as生成目标文件、ld链接后方可运行
+CHAIN=C源码 -> gcc -S -> 汇编 -> as -> 目标文件 -> ld -> 可执行
+FIX_RULE=FIX_SOURCE_EXEC
+RULE_PREMISE=X|是|C程序
+RULE_CONCLUSION=X|需编译|链接
+RULE_POLARITY=+1

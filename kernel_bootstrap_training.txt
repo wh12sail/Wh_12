@@ -1,0 +1,237 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# 内核自举公理训练数据 —— 用 Linux 7.3 真实源码，把已学的编译链/汇编公理迁移到最高端目标
+#
+# 唯一事实来源（真实源码，未编造）：
+#   linux-7.3/    Linux 7.3 "Baby Opossum Posse"
+#   - Makefile:457  HOSTCC = gcc；Makefile:540  CC = $(CROSS_COMPILE)gcc
+#   - init/main.c:987 start_kernel() 真实调用顺序
+#   - init/main.c:681 rest_init() 派生 pid1 / kthreadd
+#   - init/main.c:1472 run_init_process() -> kernel_execve()
+#   - init/main.c:1621-1624 依次尝试 /sbin/init /etc/init /bin/init /bin/sh
+#
+# 为什么这是"高端的东西"里最简单的东西：
+#   内核就是自举的终极实例——Makefile 里 HOSTCC=gcc，用宿主现成的编译器
+#   编译内核；正对应此前 train 出的公理 X|能编译|C程序 ∧ Y|是|C程序 → X|可编译出|Y。
+#   启动主线 start_kernel → rest_init → kernel_init → kernel_execve 是一条
+#   天然的因果链，正好让种子用已掌握的"链合成"自己长出新规则。
+#
+# 公理体系（无争议、非语料）：
+#   1. 自举：宿主 gcc 编译内核源码产出 vmlinux（与 gcc 编 gcc 同构）。
+#   2. 启动因果：bootloader 交棒 → start_kernel 初始化 → rest_init 派生两线程 →
+#      kernel_init 挂载根文件系统 → kernel_execve 起用户态 init。
+#   3. 顺序依赖：调度器必须先于中断初始化；pid1 必须先于 kthreadd（源码注释明确）。
+#   4. 单一证据不终判：仅凭"内核已启动"不能终判"已进入用户态"，须见 kernel_execve。
+#
+# 训练设计：
+#   案例 1-3   内核自举公理（链合成素材：HOSTCC → vmlinux → 含启动入口）
+#   案例 4-5   独立证据 → 晋升自举链规则
+#   案例 6-10  start_kernel 初始化顺序（调度器先于中断）
+#   案例 11-13 rest_init 派生 pid1 与 kthreadd（顺序依赖）
+#   案例 14-16 kernel_init 起用户态（kernel_execve）
+#   案例 17    反向：内核已启动 ≠ 已进入用户态（单一证据不终判）
+
+# ---------------------------------------------------------------
+# 1. 自举公理：HOSTCC=gcc 编译内核源码 → vmlinux（Makefile:457/540）
+# ---------------------------------------------------------------
+CASE=KERNEL_HOSTCC_BUILD
+TYPE=positive
+FACT=内核源码|由|HOSTCC编译
+EXPECT=内核源码|产出|vmlinux
+INFER=1
+RULE_ID=R_KERN_HOSTCC
+RULE_PREMISE=X|由|HOSTCC编译
+RULE_CONCLUSION=X|产出|vmlinux
+RULE_POLARITY=+1
+
+# vmlinux 内含 start_kernel 入口（init/main.c:987）
+CASE=KERNEL_VMLINUX_ENTRY
+TYPE=positive
+FACT=内核源码|产出|vmlinux
+EXPECT=内核源码|含|start_kernel
+INFER=1
+RULE_ID=R_KERN_VML_ENTRY
+RULE_PREMISE=X|产出|vmlinux
+RULE_CONCLUSION=X|含|start_kernel
+RULE_POLARITY=+1
+
+# 链合成候选：由HOSTCC编译 => 含start_kernel（下面两次独立证据确认）
+CASE=KERNEL_BUILD_CONFIRM_1
+TYPE=positive
+FACT=模块源码|由|HOSTCC编译
+EXPECT=模块源码|含|start_kernel
+INFER=1
+
+CASE=KERNEL_BUILD_CONFIRM_2
+TYPE=positive
+FACT=测试内核|由|HOSTCC编译
+EXPECT=测试内核|含|start_kernel
+INFER=1
+
+# ---------------------------------------------------------------
+# 2. start_kernel 初始化顺序（init/main.c:987 真实调用）
+# ---------------------------------------------------------------
+CASE=KERNEL_ARCH_FIRST
+TYPE=positive
+FACT=start_kernel|先执行|setup_arch
+EXPECT=start_kernel|初始化|架构
+INFER=1
+RULE_ID=R_KERN_ARCH
+RULE_PREMISE=X|先执行|setup_arch
+RULE_CONCLUSION=X|初始化|架构
+RULE_POLARITY=+1
+
+CASE=KERNEL_SCHED_FIRST
+TYPE=positive
+FACT=start_kernel|先于中断|sched_init
+EXPECT=start_kernel|初始化|调度器
+INFER=1
+RULE_ID=R_KERN_SCHED
+RULE_PREMISE=X|先于中断|sched_init
+RULE_CONCLUSION=X|初始化|调度器
+RULE_POLARITY=+1
+
+# 源码注释："Set up the scheduler prior starting any interrupts"
+CASE=KERNEL_IRQ_AFTER_SCHED
+TYPE=positive
+FACT=start_kernel|初始化|调度器
+EXPECT=start_kernel|初始化|中断
+INFER=1
+RULE_ID=R_KERN_IRQ
+RULE_PREMISE=X|初始化|调度器
+RULE_CONCLUSION=X|初始化|中断
+RULE_POLARITY=+1
+
+# 链合成候选：先于中断sched_init => 初始化中断
+CASE=KERNEL_IRQ_CONFIRM_1
+TYPE=positive
+FACT=其他内核|先于中断|sched_init
+EXPECT=其他内核|初始化|中断
+INFER=1
+
+CASE=KERNEL_IRQ_CONFIRM_2
+TYPE=positive
+FACT= SMP内核|先于中断|sched_init
+EXPECT= SMP内核|初始化|中断
+INFER=1
+
+# ---------------------------------------------------------------
+# 3. rest_init 派生 pid1 与 kthreadd（init/main.c:681）
+# ---------------------------------------------------------------
+CASE=KERNEL_REST_INIT
+TYPE=positive
+FACT=start_kernel|调用|rest_init
+EXPECT=start_kernel|进入|进程创建阶段
+INFER=1
+RULE_ID=R_KERN_REST
+RULE_PREMISE=X|调用|rest_init
+RULE_CONCLUSION=X|进入|进程创建阶段
+RULE_POLARITY=+1
+
+# 源码：pid = kernel_clone(&init_args); 先创建 init 拿到 pid 1
+CASE=KERNEL_PID1_FIRST
+TYPE=positive
+FACT=rest_init|先创建|kernel_clone
+EXPECT=rest_init|派生|pid1
+INFER=1
+RULE_ID=R_KERN_PID1
+RULE_PREMISE=X|先创建|kernel_clone
+RULE_CONCLUSION=X|派生|pid1
+RULE_POLARITY=+1
+
+# 源码注释："spawn init first so that it obtains pid 1 ... before we create kthreadd"
+CASE=KERNEL_KTHREADD_AFTER
+TYPE=positive
+FACT=rest_init|派生|pid1
+EXPECT=rest_init|派生|kthreadd
+INFER=1
+RULE_ID=R_KERN_KTHREADD
+RULE_PREMISE=X|派生|pid1
+RULE_CONCLUSION=X|派生|kthreadd
+RULE_POLARITY=+1
+
+# 链合成候选：先创建kernel_clone => 派生kthreadd
+CASE=KERNEL_KTHREAD_CONFIRM_1
+TYPE=positive
+FACT=另一内核|先创建|kernel_clone
+EXPECT=另一内核|派生|kthreadd
+INFER=1
+
+CASE=KERNEL_KTHREAD_CONFIRM_2
+TYPE=positive
+FACT=测试内核B|先创建|kernel_clone
+EXPECT=测试内核B|派生|kthreadd
+INFER=1
+
+# ---------------------------------------------------------------
+# 4. kernel_init 起用户态（init/main.c:1472/1621）
+# ---------------------------------------------------------------
+CASE=KERNEL_EXECVE
+TYPE=positive
+FACT=kernel_init|调用|kernel_execve
+EXPECT=kernel_init|进入|用户态
+INFER=1
+RULE_ID=R_KERN_EXECVE
+RULE_PREMISE=X|调用|kernel_execve
+RULE_CONCLUSION=X|进入|用户态
+RULE_POLARITY=+1
+
+# 源码：依次尝试 /sbin/init /etc/init /bin/init /bin/sh
+CASE=KERNEL_INIT_PATH
+TYPE=positive
+FACT=kernel_init|尝试|/sbin/init
+EXPECT=kernel_init|寻找|用户态init
+INFER=1
+RULE_ID=R_KERN_INITPATH
+RULE_PREMISE=X|尝试|/sbin/init
+RULE_CONCLUSION=X|寻找|用户态init
+RULE_POLARITY=+1
+
+CASE=KERNEL_USERSPACE_READY
+TYPE=positive
+FACT=kernel_init|进入|用户态
+EXPECT=kernel_init|运行|/sbin/init
+INFER=1
+RULE_ID=R_KERN_USRREADY
+RULE_PREMISE=X|进入|用户态
+RULE_CONCLUSION=X|运行|/sbin/init
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 5. 反向：内核已启动 ≠ 已进入用户态（单一证据不终判）
+# ---------------------------------------------------------------
+CASE=KERNEL_NOT_USERSPACE
+TYPE=negative
+FACT=boot.s|交给|start_kernel
+EXPECT=boot.s|进入|用户态
+INFER=0
+REASON=仅凭内核启动入口终判已进入用户态
+FLAW=忽略rest_init/kernel_execve环节，内核态到用户态须经execve
+FIX=须见kernel_execve执行成功方可终判进入用户态
+CHAIN=start_kernel -> rest_init -> kernel_init -> kernel_execve -> 用户态
+FIX_RULE=FIX_KERN_USERSPACE
+RULE_PREMISE=X|交给|start_kernel
+RULE_CONCLUSION=X|需二次核验|用户态
+RULE_POLARITY=+1

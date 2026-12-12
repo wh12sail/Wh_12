@@ -1,0 +1,281 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# 汇编语言公理训练数据 —— 编程中真实会遇到的 x86-64 AT&T 汇编
+#
+# 唯一事实来源（真实编译产物，保存在 evidence/）：
+#   gcc 16.2.0 (Debian), x86_64
+#   gcc -S -O0 asm_core.c -o asm_core.s     （另见 min.c / min.s）
+#   真实出现的指令助记符（共 20 种，按出现次数）：
+#     movl(49) movq(14) addl(10) ret(8) pushq(8) popq(7) call(7) leaq(3)
+#     jmp(2) cmpl(2) cltq(2) subq(1) subl(1) leave(1) jle(1) jl(1)
+#     imull(1) idivl(1) cltd(1) addq(1)
+#   本文件所有 FACT/RULE 中的助记符与寻址写法均来自上述真实输出，
+#   未编造任何指令。
+#
+# 公理体系（无争议、非随意语料）：
+#   1. 指令分类：带 l/q 后缀的助记符分别操作 32/64 位数据。
+#   2. 栈帧与调用约定：pushq %rbp + movq %rsp,%rbp 建立栈帧；
+#      popq/leave 销毁；call/ret 成对出现。System V AMD64 ABI 规定
+#      前几个整型参数走 %rdi/%rsi/...，返回值走 %rax。
+#   3. 寄存器宽度：%eax 是 32 位，%rax 是 64 位；cltq 把 eax 符号扩展到 rax。
+#   4. 寻址模式：-4(%rbp) 栈相对、(%rax) 间接、0(,%rax,4) 缩放索引。
+#   5. 架构特异性：movl/cltq/pushq 是 x86 GAS/AT&T 特有，可终判；
+#      而 add/mov 这种泛助记符在 ARM/RISC-V 也有，单一证据不终判。
+#
+# 训练设计：
+#   案例 1-7   基础公理：从真实助记符推出指令分类
+#   案例 8-11  链合成：pushq -> 建立栈帧 -> 遵循 System V ABI，二次确认晋升
+#   案例 12-15 寄存器宽度与符号扩展（含二次确认）
+#   案例 16-19 寻址模式
+#   案例 20-21 架构特异性与单一证据不终判
+
+# ---------------------------------------------------------------
+# 1. 数据传送：movl / movq（真实出现 49 / 14 次）
+# ---------------------------------------------------------------
+CASE=ASM_MOVL_CLASS
+TYPE=positive
+FACT=min.s|含指令|movl
+EXPECT=min.s|含|数据传送指令
+INFER=1
+RULE_ID=R_ASM_MOVL_CLASS
+RULE_PREMISE=X|含指令|movl
+RULE_CONCLUSION=X|含|数据传送指令
+RULE_POLARITY=+1
+
+CASE=ASM_MOVQ_CLASS
+TYPE=positive
+FACT=min.s|含指令|movq
+EXPECT=min.s|含|数据传送指令
+INFER=1
+RULE_ID=R_ASM_MOVQ_CLASS
+RULE_PREMISE=X|含指令|movq
+RULE_CONCLUSION=X|含|数据传送指令
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 2. 算术：addl / imull / idivl / subl（真实出现）
+# ---------------------------------------------------------------
+CASE=ASM_ADDL_CLASS
+TYPE=positive
+FACT=min.s|含指令|addl
+EXPECT=min.s|含|算术指令
+INFER=1
+RULE_ID=R_ASM_ADDL_CLASS
+RULE_PREMISE=X|含指令|addl
+RULE_CONCLUSION=X|含|算术指令
+RULE_POLARITY=+1
+
+CASE=ASM_IMULL_CLASS
+TYPE=positive
+FACT=asm_core.s|含指令|imull
+EXPECT=asm_core.s|含|算术指令
+INFER=1
+RULE_ID=R_ASM_IMULL_CLASS
+RULE_PREMISE=X|含指令|imull
+RULE_CONCLUSION=X|含|算术指令
+RULE_POLARITY=+1
+
+CASE=ASM_IDIVL_CLASS
+TYPE=positive
+FACT=asm_core.s|含指令|idivl
+EXPECT=asm_core.s|含|算术指令
+INFER=1
+RULE_ID=R_ASM_IDIVL_CLASS
+RULE_PREMISE=X|含指令|idivl
+RULE_CONCLUSION=X|含|算术指令
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 3. 控制流与比较：call / cmpl（真实出现）
+# ---------------------------------------------------------------
+CASE=ASM_CALL_CLASS
+TYPE=positive
+FACT=min.s|含指令|call
+EXPECT=min.s|含|控制流指令
+INFER=1
+RULE_ID=R_ASM_CALL_CLASS
+RULE_PREMISE=X|含指令|call
+RULE_CONCLUSION=X|含|控制流指令
+RULE_POLARITY=+1
+
+CASE=ASM_CMPL_CLASS
+TYPE=positive
+FACT=asm_core.s|含指令|cmpl
+EXPECT=asm_core.s|含|比较指令
+INFER=1
+RULE_ID=R_ASM_CMPL_CLASS
+RULE_PREMISE=X|含指令|cmpl
+RULE_CONCLUSION=X|含|比较指令
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 4. 栈帧链合成（来自 add_sub 的真实 .s）
+#    pushq %rbp -> 建立栈帧 -> 遵循 System V ABI
+# ---------------------------------------------------------------
+CASE=ASM_PUSH_FRAME
+TYPE=positive
+FACT=add_sub|含指令|pushq
+EXPECT=add_sub|建立|栈帧
+INFER=1
+RULE_ID=R_PUSH_FRAMEX
+RULE_PREMISE=X|含指令|pushq
+RULE_CONCLUSION=X|建立|栈帧
+RULE_POLARITY=+1
+
+CASE=ASM_FRAME_ABI
+TYPE=positive
+FACT=add_sub|建立|栈帧
+EXPECT=add_sub|遵循|SystemV ABI
+INFER=1
+RULE_ID=R_FRAME_ABIX
+RULE_PREMISE=X|建立|栈帧
+RULE_CONCLUSION=X|遵循|SystemV ABI
+RULE_POLARITY=+1
+
+# 独立证据 1/2：sum_loop 也含 pushq（真实 .s 中有）
+CASE=ASM_FRAME_CONFIRM_1
+TYPE=positive
+FACT=sum_loop|含指令|pushq
+EXPECT=sum_loop|遵循|SystemV ABI
+INFER=1
+
+# 独立证据 2/2：array_at 也含 pushq（真实 .s 中有）
+CASE=ASM_FRAME_CONFIRM_2
+TYPE=positive
+FACT=array_at|含指令|pushq
+EXPECT=array_at|遵循|SystemV ABI
+INFER=1
+
+# ---------------------------------------------------------------
+# 5. 寄存器宽度与符号扩展（cltq 来自 widen/array_at 真实 .s）
+# ---------------------------------------------------------------
+CASE=ASM_EAX_WIDTH
+TYPE=positive
+FACT=min.s|用寄存器|eax
+EXPECT=min.s|用宽度|32位
+INFER=1
+RULE_ID=R_ASM_EAX_W
+RULE_PREMISE=X|用寄存器|eax
+RULE_CONCLUSION=X|用宽度|32位
+RULE_POLARITY=+1
+
+CASE=ASM_RAX_WIDTH
+TYPE=positive
+FACT=min.s|用寄存器|rax
+EXPECT=min.s|用宽度|64位
+INFER=1
+RULE_ID=R_ASM_RAX_W
+RULE_PREMISE=X|用寄存器|rax
+RULE_CONCLUSION=X|用宽度|64位
+RULE_POLARITY=+1
+
+CASE=ASM_CLTQ_EXT
+TYPE=positive
+FACT=widen|含指令|cltq
+EXPECT=widen|做|符号扩展
+INFER=1
+RULE_ID=R_ASM_CLTQ_E
+RULE_PREMISE=X|含指令|cltq
+RULE_CONCLUSION=X|做|符号扩展
+RULE_POLARITY=+1
+
+# 独立证据：array_at 也用 cltq（来自真实 .s）
+CASE=ASM_ARRAY_CLTQ
+TYPE=positive
+FACT=array_at|含指令|cltq
+EXPECT=array_at|做|符号扩展
+INFER=1
+
+# ---------------------------------------------------------------
+# 6. 寻址模式（均来自真实 .s）
+#    -4(%rbp) 栈相对 / (%rax) 间接 / 0(,%rax,4) 缩放索引
+# ---------------------------------------------------------------
+CASE=ASM_STACK_REL
+TYPE=positive
+FACT=add_sub|含寻址|-4(%rbp)
+EXPECT=add_sub|使用|栈相对寻址
+INFER=1
+RULE_ID=R_ASM_STACKREL
+RULE_PREMISE=X|含寻址|-4(%rbp)
+RULE_CONCLUSION=X|使用|栈相对寻址
+RULE_POLARITY=+1
+
+CASE=ASM_INDIRECT
+TYPE=positive
+FACT=array_at|含寻址|(%rax)
+EXPECT=array_at|使用|寄存器间接寻址
+INFER=1
+RULE_ID=R_ASM_INDIR
+RULE_PREMISE=X|含寻址|(%rax)
+RULE_CONCLUSION=X|使用|寄存器间接寻址
+RULE_POLARITY=+1
+
+CASE=ASM_SCALED
+TYPE=positive
+FACT=array_at|含寻址|0(,%rax,4)
+EXPECT=array_at|使用|缩放索引寻址
+INFER=1
+RULE_ID=R_ASM_SCALE
+RULE_PREMISE=X|含寻址|0(,%rax,4)
+RULE_CONCLUSION=X|使用|缩放索引寻址
+RULE_POLARITY=+1
+
+# array_at 用 leaq 0(,%rax,4) 实现 int 数组下标（4 字节缩放）
+CASE=ASM_LEAQ_SCALE
+TYPE=positive
+FACT=array_at|含指令|leaq
+EXPECT=array_at|用|leaq计算数组下标
+INFER=1
+RULE_ID=R_LEAQ_SCALX
+RULE_PREMISE=X|含指令|leaq
+RULE_CONCLUSION=X|用|leaq计算数组下标
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 7. 架构特异性：带后缀的 x86 GAS 助记符可终判；泛助记符不可
+# ---------------------------------------------------------------
+CASE=ASM_CLTQ_X86
+TYPE=positive
+FACT=asm_core.s|含指令|cltq
+EXPECT=asm_core.s|属于|x86-64汇编
+INFER=1
+RULE_ID=R_CLTQ_X86
+RULE_PREMISE=X|含指令|cltq
+RULE_CONCLUSION=X|属于|x86-64汇编
+RULE_POLARITY=+1
+
+CASE=ASM_ADD_AMBIGUOUS
+TYPE=negative
+FACT=prog.s|含指令|add
+EXPECT=prog.s|属于|x86汇编
+INFER=0
+REASON=仅凭add泛助记符终判x86架构
+FLAW=add在ARM与RISC-V中同样存在，属单一弱证据
+FIX=须核验带后缀的特有指令(movl/cltq/addl)或架构标记后方可终判
+CHAIN=add -> 需二次核验架构 -> movl或cltq -> x86汇编
+FIX_RULE=FIX_ASM_ADD_AMBIG
+RULE_PREMISE=X|含指令|add
+RULE_CONCLUSION=X|需二次核验|架构
+RULE_POLARITY=+1

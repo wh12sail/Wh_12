@@ -1,0 +1,156 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# seq	kind	sym	file	line	func	detail
+4	alloc	kcalloc#4	linux-7.3/fs/omfs/inode.c	351	omfs_get_imap	有非空检查，且被解引用
+49	alloc	kmalloc#49	linux-7.3/fs/iomap/swapfile.c	81	iomap_swapfile_fail	有非空检查
+63	alloc	kmalloc#63	linux-7.3/fs/quota/dquot.c	2961	dquot_init	有非空检查
+64	alloc	kmalloc#64	linux-7.3/fs/quota/quota_tree.c	117	get_free_dqblk	有非空检查
+65	alloc	kmalloc#65	linux-7.3/fs/quota/quota_tree.c	169	remove_free_dqentry	有非空检查
+66	alloc	kmalloc#66	linux-7.3/fs/quota/quota_tree.c	216	insert_free_dqentry	有非空检查
+67	alloc	kmalloc#67	linux-7.3/fs/quota/quota_tree.c	264	find_free_dqentry	有非空检查
+68	alloc	kmalloc#68	linux-7.3/fs/quota/quota_tree.c	338	do_insert_tree	有非空检查
+69	alloc	kmalloc#69	linux-7.3/fs/quota/quota_tree.c	444	qtree_write_dquot	有非空检查
+70	alloc	kmalloc#70	linux-7.3/fs/quota/quota_tree.c	483	free_dqentry	有非空检查
+71	alloc	kmalloc#71	linux-7.3/fs/quota/quota_tree.c	547	remove_tree	有非空检查
+72	alloc	kmalloc#72	linux-7.3/fs/quota/quota_tree.c	625	find_block_dqentry	有非空检查
+73	alloc	kmalloc#73	linux-7.3/fs/quota/quota_tree.c	663	find_tree_dqentry	有非空检查
+74	alloc	kmalloc#74	linux-7.3/fs/quota/quota_tree.c	751	qtree_read_dquot	有非空检查
+75	alloc	kmalloc#75	linux-7.3/fs/quota/quota_tree.c	795	find_next_id	有非空检查
+76	alloc	kzalloc#76	linux-7.3/mm/sparse-vmemmap.c	833	section_activate	有非空检查
+77	alloc	kmalloc#77	linux-7.3/mm/process_vm_access.c	188	process_vm_rw_core	有非空检查
+78	alloc	kmem_cache_alloc#78	linux-7.3/mm/nommu.c	1347	split_vma	有非空检查，且被解引用
+79	alloc	kzalloc#79	linux-7.3/kernel/kexec_elf.c	263	elf_read_phdrs	有非空检查
+80	alloc	kzalloc#80	linux-7.3/kernel/resource.c	1942	resource_list_create_entry	有非空检查，且被解引用
+81	alloc	kmem_cache_alloc#81	linux-7.3/kernel/nsproxy.c	58	create_nsproxy	有非空检查，且被解引用
+82	alloc	kmem_cache_alloc#82	linux-7.3/kernel/audit.c	1840	audit_buffer_alloc	有非空检查，且被解引用
+83	alloc	kmalloc#83	linux-7.3/kernel/audit.c	2216	audit_log_d_path	有非空检查
+84	alloc	kstrdup#84	linux-7.3/kernel/gcov/fs.c	419	link_target	有非空检查
+85	alloc	kzalloc#85	linux-7.3/kernel/gcov/fs.c	544	new_node	有非空检查，且被解引用
+86	alloc	kstrdup#86	linux-7.3/kernel/gcov/fs.c	681	add_node	有非空检查
+87	alloc	kzalloc#87	linux-7.3/drivers/accel/amdxdna/amdxdna_mailbox.c	431	xdna_mailbox_send_msg	有非空检查，且被解引用
+88	alloc	kzalloc#88	linux-7.3/drivers/accel/amdxdna/aie2_pci.c	944	aie2_get_telemetry	有非空检查，且被解引用
+89	alloc	kmemdup#89	linux-7.3/drivers/accel/amdxdna/aie2_ctx.c	885	aie2_hwctx_cu_config	有非空检查
+90	alloc	kzalloc#90	linux-7.3/drivers/accel/amdxdna/amdxdna_ctx.c	368	amdxdna_drm_config_hwctx_ioctl	有非空检查
+91	alloc	kcalloc#91	linux-7.3/drivers/accel/amdxdna/amdxdna_ctx.c	715	amdxdna_drm_submit_execbuf	有非空检查
+92	alloc	alloc_skb#92	linux-7.3/net/x25/x25_dev.c	155	x25_establish_link	有非空检查，且被解引用
+93	alloc	alloc_skb#93	linux-7.3/net/x25/x25_in.c	51	x25_queue_rx_frame	有非空检查
+94	alloc	alloc_skb#94	linux-7.3/net/x25/x25_subr.c	153	x25_write_internal	有非空检查
+95	alloc	alloc_skb#95	linux-7.3/net/x25/x25_link.c	136	x25_transmit_restart_request	有非空检查，且被解引用
+96	alloc	alloc_skb#96	linux-7.3/net/x25/x25_link.c	163	x25_transmit_restart_confirmation	有非空检查，且被解引用
+97	alloc	alloc_skb#97	linux-7.3/net/x25/x25_link.c	190	x25_transmit_clear_request	有非空检查，且被解引用
+98	alloc	kzalloc#98	linux-7.3/net/mpls/af_mpls.c	546	mpls_rt_alloc	有非空检查，且被解引用
+99	alloc	kmemdup#99	linux-7.3/net/mpls/af_mpls.c	1438	mpls_dev_sysctl_register	有非空检查，且被解引用
+100	alloc	kmemdup#100	linux-7.3/net/mpls/af_mpls.c	1563	mpls_ifdown	有非空检查，且被解引用
+101	alloc	alloc_skb#101	linux-7.3/net/mpls/af_mpls.c	2491	mpls_getroute	有非空检查，且被解引用
+102	alloc	kmemdup#102	linux-7.3/net/mpls/af_mpls.c	2759	mpls_net_init	有非空检查，且被解引用
+103	alloc	kzalloc#103	linux-7.3/net/ceph/snapshot.c	35	ceph_create_snap_context	有非空检查，且被解引用
+1	lock	s_bitmap_lock#1	linux-7.3/fs/omfs/bitmap.c	104	omfs_allocate_block	加锁解锁配对
+2	lock	s_bitmap_lock#2	linux-7.3/fs/omfs/bitmap.c	141	omfs_allocate_range	加锁解锁配对
+3	lock	s_bitmap_lock#3	linux-7.3/fs/omfs/bitmap.c	190	omfs_clear_range	加锁解锁配对
+5	lock	d_lock#5	linux-7.3/fs/dcache.c	604	d_drop	加锁解锁配对
+6	lock	s_roots_lock#6	linux-7.3/fs/dcache.c	652	unlink_secondary_root	加锁解锁配对
+7	lock	i_lock#7	linux-7.3/fs/dcache.c	743	lock_for_kill	加锁解锁配对
+8	lock	d_lock#8	linux-7.3/fs/dcache.c	744	lock_for_kill	加锁解锁配对
+9	lock	d_lock#9	linux-7.3/fs/dcache.c	837	dentry_kill	加锁解锁配对
+10	lock	i_lock#10	linux-7.3/fs/dcache.c	911	d_mark_dontcache	加锁解锁配对
+11	lock	d_lock#11	linux-7.3/fs/dcache.c	913	d_mark_dontcache	加锁解锁配对
+12	lock	d_lock#12	linux-7.3/fs/dcache.c	947	fast_dput	加锁解锁配对
+13	lock	d_lock#13	linux-7.3/fs/dcache.c	981	fast_dput	加锁解锁配对
+14	lock	d_lock#14	linux-7.3/fs/dcache.c	1048	d_make_discardable	同函数内未见解锁
+15	lock	d_lock#15	linux-7.3/fs/dcache.c	1123	dget_parent	加锁解锁配对
+16	lock	i_lock#16	linux-7.3/fs/dcache.c	1174	d_find_any_alias	加锁解锁配对
+17	lock	i_lock#17	linux-7.3/fs/dcache.c	1219	d_find_alias	加锁解锁配对
+18	lock	i_lock#18	linux-7.3/fs/dcache.c	1236	d_find_alias_rcu	加锁解锁配对
+19	lock	i_lock#19	linux-7.3/fs/dcache.c	1261	d_prune_aliases	加锁解锁配对
+20	lock	d_lock#20	linux-7.3/fs/dcache.c	1263	d_prune_aliases	加锁解锁配对
+21	lock	d_lock#21	linux-7.3/fs/dcache.c	1285	shrink_dentry_list	加锁解锁配对
+22	lock	d_lock#22	linux-7.3/fs/dcache.c	1451	d_walk	加锁解锁配对
+23	lock	d_lock#23	linux-7.3/fs/dcache.c	1509	d_walk	加锁解锁配对
+24	lock	d_lock#24	linux-7.3/fs/dcache.c	1596	d_set_mounted	加锁解锁配对
+25	lock	d_lock#25	linux-7.3/fs/dcache.c	1603	d_set_mounted	加锁解锁配对
+26	lock	d_lock#26	linux-7.3/fs/dcache.c	1749	shrink_dcache_tree	加锁解锁配对
+27	lock	d_lock#27	linux-7.3/fs/dcache.c	1799	do_one_tree	加锁解锁配对
+28	lock	s_roots_lock#28	linux-7.3/fs/dcache.c	1822	shrink_dcache_for_umount	加锁解锁配对
+29	lock	d_lock#29	linux-7.3/fs/dcache.c	1831	shrink_dcache_for_umount	加锁解锁配对
+30	lock	d_lock#30	linux-7.3/fs/dcache.c	1865	d_invalidate	加锁解锁配对
+31	lock	d_lock#31	linux-7.3/fs/dcache.c	1995	d_alloc	加锁解锁配对
+32	lock	i_lock#32	linux-7.3/fs/dcache.c	2183	d_instantiate	加锁解锁配对
+33	lock	d_lock#33	linux-7.3/fs/dcache.c	2184	d_instantiate	加锁解锁配对
+34	lock	i_lock#34	linux-7.3/fs/dcache.c	2204	d_instantiate_new	加锁解锁配对
+35	lock	d_lock#35	linux-7.3/fs/dcache.c	2205	d_instantiate_new	加锁解锁配对
+36	lock	i_lock#36	linux-7.3/fs/dcache.c	2697	d_delete	加锁解锁配对
+37	lock	d_lock#37	linux-7.3/fs/dcache.c	2698	d_delete	加锁解锁配对
+38	lock	d_lock#38	linux-7.3/fs/dcache.c	2733	d_rehash	加锁解锁配对
+39	lock	d_lock#39	linux-7.3/fs/dcache.c	2780	d_alloc_parallel	加锁解锁配对
+40	lock	d_lock#40	linux-7.3/fs/dcache.c	2833	d_alloc_parallel	加锁解锁配对
+41	lock	i_lock#41	linux-7.3/fs/dcache.c	2971	d_add	同函数内未见解锁
+42	lock	i_lock#42	linux-7.3/fs/dcache.c	2982	d_make_persistent	加锁解锁配对
+43	lock	d_lock#43	linux-7.3/fs/dcache.c	2983	d_make_persistent	加锁解锁配对
+44	lock	i_lock#44	linux-7.3/fs/dcache.c	3256	d_splice_alias_ops	加锁解锁配对
+45	lock	d_lock#45	linux-7.3/fs/dcache.c	3285	d_splice_alias_ops	加锁解锁配对
+46	lock	d_lock#46	linux-7.3/fs/dcache.c	3377	d_mark_tmpfile	加锁解锁配对
+47	lock	d_lock#47	linux-7.3/fs/dcache.c	3398	d_mark_tmpfile_name	加锁解锁配对
+48	lock	d_lock#48	linux-7.3/fs/dcache.c	3440	d_parent_ino	加锁解锁配对
+50	lock	dqio_sem#50	linux-7.3/fs/quota/quota_v2.c	102	v2_read_file_info	加锁解锁配对
+51	lock	dqio_sem#51	linux-7.3/fs/quota/quota_v2.c	206	v2_write_file_info	加锁解锁配对
+52	lock	dq_data_lock#52	linux-7.3/fs/quota/quota_v2.c	208	v2_write_file_info	加锁解锁配对
+53	lock	dqio_sem#53	linux-7.3/fs/quota/quota_v2.c	342	v2_read_dquot	加锁解锁配对
+54	lock	dqio_sem#54	linux-7.3/fs/quota/quota_v2.c	367	v2_write_dquot	加锁解锁配对
+55	lock	dqio_sem#55	linux-7.3/fs/quota/quota_v2.c	369	v2_write_dquot	加锁解锁配对
+56	lock	dqio_sem#56	linux-7.3/fs/quota/quota_v2.c	389	v2_release_dquot	加锁解锁配对
+57	lock	dqio_sem#57	linux-7.3/fs/quota/quota_v2.c	410	v2_get_next_id	加锁解锁配对
+58	lock	s_umount#58	linux-7.3/fs/quota/quota.c	996	SYSCALL_DEFINE4	加锁解锁配对
+59	lock	s_umount#59	linux-7.3/fs/quota/quota.c	998	SYSCALL_DEFINE4	加锁解锁配对
+60	lock	dq_list_lock#60	linux-7.3/fs/quota/dquot.c	170	register_quota_format	加锁解锁配对
+61	lock	dq_list_lock#61	linux-7.3/fs/quota/dquot.c	181	unregister_quota_format	加锁解锁配对
+62	lock	dq_list_lock#62	linux-7.3/fs/quota/dquot.c	195	find_quota_format	加锁解锁配对
+4	free	kfree#4	linux-7.3/fs/omfs/inode.c	382	omfs_get_imap	释放 sbi->s_imap#4（分配于 351 行）
+49	free	kfree#49	linux-7.3/fs/iomap/swapfile.c	85	iomap_swapfile_fail	释放 buf#49（分配于 81 行）
+64	free	kfree#64	linux-7.3/fs/quota/quota_tree.c	144	get_free_dqblk	释放 buf#64（分配于 117 行）
+65	free	kfree#65	linux-7.3/fs/quota/quota_tree.c	200	remove_free_dqentry	释放 tmpbuf#65（分配于 169 行）
+66	free	kfree#66	linux-7.3/fs/quota/quota_tree.c	237	insert_free_dqentry	释放 tmpbuf#66（分配于 216 行）
+67	free	kfree#67	linux-7.3/fs/quota/quota_tree.c	285	find_free_dqentry	释放 buf#67（分配于 264 行）
+68	free	kfree#68	linux-7.3/fs/quota/quota_tree.c	412	do_insert_tree	释放 buf#68（分配于 338 行）
+69	free	kfree#69	linux-7.3/fs/quota/quota_tree.c	455	qtree_write_dquot	释放 ddquot#69（分配于 444 行）
+70	free	kfree#70	linux-7.3/fs/quota/quota_tree.c	539	free_dqentry	释放 buf#70（分配于 483 行）
+71	free	kfree#71	linux-7.3/fs/quota/quota_tree.c	602	remove_tree	释放 buf#71（分配于 547 行）
+72	free	kfree#72	linux-7.3/fs/quota/quota_tree.c	655	find_block_dqentry	释放 buf#72（分配于 625 行）
+73	free	kfree#73	linux-7.3/fs/quota/quota_tree.c	702	find_tree_dqentry	释放 buf#73（分配于 663 行）
+74	free	kfree#74	linux-7.3/fs/quota/quota_tree.c	763	qtree_read_dquot	释放 ddquot#74（分配于 751 行）
+75	free	kfree#75	linux-7.3/fs/quota/quota_tree.c	838	find_next_id	释放 buf#75（分配于 795 行）
+76	free	kfree#76	linux-7.3/mm/sparse-vmemmap.c	843	section_activate	释放 usage#76（分配于 833 行）
+77	free	kfree#77	linux-7.3/mm/process_vm_access.c	236	process_vm_rw_core	释放 process_pages#77（分配于 188 行）
+79	free	kfree#79	linux-7.3/kernel/kexec_elf.c	272	elf_read_phdrs	释放 elf_info->proghdrs#79（分配于 263 行）
+83	free	kfree#83	linux-7.3/kernel/audit.c	2227	audit_log_d_path	释放 pathname#83（分配于 2216 行）
+84	free	kfree#84	linux-7.3/kernel/gcov/fs.c	429	link_target	释放 copy#84（分配于 419 行）
+85	free	kfree#85	linux-7.3/kernel/gcov/fs.c	567	new_node	释放 node#85（分配于 544 行）
+86	free	kfree#86	linux-7.3/kernel/gcov/fs.c	711	add_node	释放 filename#86（分配于 681 行）
+87	free	kfree#87	linux-7.3/drivers/accel/amdxdna/amdxdna_mailbox.c	471	xdna_mailbox_send_msg	释放 mb_msg#87（分配于 431 行）
+89	free	kfree#89	linux-7.3/drivers/accel/amdxdna/aie2_ctx.c	906	aie2_hwctx_cu_config	释放 hwctx->cus#89（分配于 885 行）
+90	free	kfree#90	linux-7.3/drivers/accel/amdxdna/amdxdna_ctx.c	373	amdxdna_drm_config_hwctx_ioctl	释放 buf#90（分配于 368 行）
+91	free	kfree#91	linux-7.3/drivers/accel/amdxdna/amdxdna_ctx.c	732	amdxdna_drm_submit_execbuf	释放 arg_bo_hdls#91（分配于 715 行）
+99	free	kfree#99	linux-7.3/net/mpls/af_mpls.c	1461	mpls_dev_sysctl_register	释放 table#99（分配于 1438 行）
+102	free	kfree#102	linux-7.3/net/mpls/af_mpls.c	2772	mpls_net_init	释放 table#102（分配于 2759 行）
+4	chain	可安全解引用#4	linux-7.3/fs/omfs/inode.c	351	omfs_get_imap	由法则1+法则3 合出

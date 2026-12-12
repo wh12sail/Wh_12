@@ -1,0 +1,101 @@
+# CausalNode - Rule-based inference kernel
+# Copyright (C) 2026 wh12sail <wh_12_sail@outlook.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.01.0
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# ------------------------------------------------------------------
+# 中文说明：本文件是 CausalNode 规则推演内核的一部分，采用 GPLv3 授权。
+# 上述英文声明为具有法律效力的正式文本，本段中文仅为便利阅读，
+# 如与英文原文存在歧义，以英文原文为准。
+# ------------------------------------------------------------------
+
+# 自举元结论：让种子从“被人喂结论”走向“自己长结论”
+#
+# 四条元结论：
+#   1. 链合成：A→B 且 B→C 在成功轨迹中复现，则提炼 A→C
+#   2. 验证晋升：同一候选规则被第二次独立证据确认后晋升为正式规则
+#   3. 错误抽象：反向案例不写 FIX_RULE，也能从 FIX/CHAIN 自动生成修正候选
+#   4. 候选先假设后固化：新结论先入候选池，不直接写进 cold_repo
+#
+# 用法：./aic_seed train bootstrap_meta.txt
+# 注意：前两例只负责把两条基础规则加载进规则库，它们本身不是元结论。
+
+# ---------------------------------------------------------------
+# 基础规则 R1：Zen5 -> 支持 AVX-512
+# ---------------------------------------------------------------
+CASE=BOOT_LOAD_R1
+TYPE=positive
+FACT=CPU_A|基于微架构|Zen5
+EXPECT=CPU_A|支持|AVX512
+INFER=1
+RULE_ID=R_ZEN5_AVX512
+RULE_PREMISE=X|基于微架构|Zen5
+RULE_CONCLUSION=X|支持|AVX512
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 基础规则 R2：支持 AVX-512 -> 可运行 AVX-512 程序
+# ---------------------------------------------------------------
+CASE=BOOT_LOAD_R2
+TYPE=positive
+FACT=CPU_A|支持|AVX512
+EXPECT=CPU_A|可运行|AVX512程序
+INFER=1
+RULE_ID=R_AVX512_RUN
+RULE_PREMISE=X|支持|AVX512
+RULE_CONCLUSION=X|可运行|AVX512程序
+RULE_POLARITY=+1
+
+# ---------------------------------------------------------------
+# 元结论1：链合成 —— 首次成功轨迹触发，生成候选规则
+# ---------------------------------------------------------------
+CASE=BOOT_CHAIN_1
+TYPE=positive
+FACT=CPU_B|基于微架构|Zen5
+EXPECT=CPU_B|可运行|AVX512程序
+INFER=1
+CHAIN=X|基于微架构|Zen5 -> X|支持|AVX512 -> X|可运行|AVX512程序
+
+# ---------------------------------------------------------------
+# 元结论4：候选先假设后固化 —— 第二次独立证据，候选确认但尚未晋升
+# ---------------------------------------------------------------
+CASE=BOOT_CHAIN_2
+TYPE=positive
+FACT=CPU_C|基于微架构|Zen5
+EXPECT=CPU_C|可运行|AVX512程序
+INFER=1
+
+# ---------------------------------------------------------------
+# 元结论2：验证晋升 —— 第三次独立证据，候选晋升为正式规则并 git commit
+# ---------------------------------------------------------------
+CASE=BOOT_CHAIN_3
+TYPE=positive
+FACT=CPU_D|基于微架构|Zen5
+EXPECT=CPU_D|可运行|AVX512程序
+INFER=1
+
+# ---------------------------------------------------------------
+# 元结论3：错误抽象 —— 不写 FIX_RULE，系统从四字段自动生成修正候选
+# ---------------------------------------------------------------
+CASE=BOOT_ERROR_ABSTRACT
+TYPE=negative
+FACT=CPU_E|单一校验|CPU_F
+EXPECT=CPU_E|同源|CPU_F
+INFER=0
+REASON=单一弱校验不能直接终判同源
+FLAW=忽略校验碰撞与重复内容
+FIX=必须引入实体内容二次核验后方可终判
+CHAIN=单一校验 -> 需二次核验 -> 实体一致 -> 同源
